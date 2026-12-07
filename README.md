@@ -1,6 +1,6 @@
 # Sub-THz Link-Level Simulator (v10.0.1)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/<github-user>/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ayelnashar/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
 
 Companion code for the ITU J-FET manuscript ITUJ-2026-0081, *Sub-Terahertz as a 6G
 Capacity Layer: A Deployment and Use Cases Survey*, and for the sub-THz chapter of
@@ -34,7 +34,7 @@ re-measure everything (several hours on two cores).
 **Local:**
 
 ```bash
-git clone https://github.com/<github-user>/subthz-simulator.git
+git clone https://github.com/ayelnashar/subthz-simulator.git
 cd subthz-simulator
 pip install -r requirements.txt
 python subthz_sim.py                       # self-test

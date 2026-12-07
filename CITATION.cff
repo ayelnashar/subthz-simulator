@@ -7,7 +7,7 @@ license: MIT
 authors:
   - family-names: Elnashar
     given-names: Ayman
-repository-code: "https://github.com/<github-user>/subthz-simulator"
+repository-code: "https://github.com/ayelnashar/subthz-simulator"
 keywords:
   - sub-THz
   - 6G

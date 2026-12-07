@@ -29,7 +29,7 @@ real RS(255,239) words on reserved, independently randomised 192-block frames.
   modulation, rate and IBO). Thresholds move −0.26 to +1.87 dB (largest: 16-QAM 4 GBd,
   3 MHz knee).
 - CHANGELOG 2π² statement removed.
-- Still open: `<github-user>` placeholder (needs the repository owner's username).
+- Repository: https://github.com/ayelnashar/subthz-simulator
 
 ## Results for the manuscript
 
