@@ -1,4 +1,4 @@
-# Sub-THz Link-Level Simulator (v10)
+# Sub-THz Link-Level Simulator (v10.0.1)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/<github-user>/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
 
@@ -97,3 +97,9 @@ See `CITATION.cff`.
 
 MIT. See `LICENSE`. Uses [`itur`](https://github.com/inigodelportillo/ITU-Rpy) (MIT) and
 [`reedsolo`](https://github.com/tomerfiliba-org/reedsolomon) (MIT-style / public domain).
+
+## Results of this release
+
+`results/` contains every CSV exported by the executed notebook and the executed
+notebook itself (`results/SubTHz_Simulator_executed.ipynb`). The manuscript
+ITUJ-2026-0081 (revision 1) uses these files unchanged.

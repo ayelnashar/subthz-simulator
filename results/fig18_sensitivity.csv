@@ -1,0 +1,271 @@
+sensitivity,value,climate,distance_m,successes,trials,availability,rh_over_100_frac,EsN0_threshold_dB
+T offset,-10.0,Dubai,220,9841,10000,0.9841,0.5424,
+T offset,-10.0,Dubai,250,7699,10000,0.7699,0.5536,
+T offset,-10.0,Dubai,280,4986,10000,0.4986,0.5465,
+T offset,-10.0,Dubai,310,1842,10000,0.1842,0.5496,
+T offset,-10.0,Dubai,340,269,10000,0.0269,0.5478,
+T offset,-10.0,Dubai,370,0,10000,0.0,0.5492,
+T offset,-10.0,Dubai,400,0,10000,0.0,0.5529,
+T offset,-10.0,Dubai,430,0,10000,0.0,0.565,
+T offset,-10.0,Dubai,460,0,10000,0.0,0.5432,
+T offset,-10.0,London,220,10000,10000,1.0,0.8693,
+T offset,-10.0,London,250,10000,10000,1.0,0.8748,
+T offset,-10.0,London,280,9876,10000,0.9876,0.8688,
+T offset,-10.0,London,310,7700,10000,0.77,0.8692,
+T offset,-10.0,London,340,3376,10000,0.3376,0.8741,
+T offset,-10.0,London,370,316,10000,0.0316,0.8713,
+T offset,-10.0,London,400,0,10000,0.0,0.8771,
+T offset,-10.0,London,430,0,10000,0.0,0.8708,
+T offset,-10.0,London,460,0,10000,0.0,0.8743,
+T offset,-10.0,Singapore,220,10000,10000,1.0,1.0,
+T offset,-10.0,Singapore,250,6790,10000,0.679,1.0,
+T offset,-10.0,Singapore,280,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,310,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,340,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,370,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,400,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,430,0,10000,0.0,1.0,
+T offset,-10.0,Singapore,460,0,10000,0.0,1.0,
+T offset,0.0,Dubai,220,9982,10000,0.9982,0.0187,
+T offset,0.0,Dubai,250,8829,10000,0.8829,0.0211,
+T offset,0.0,Dubai,280,5926,10000,0.5926,0.0207,
+T offset,0.0,Dubai,310,2663,10000,0.2663,0.0223,
+T offset,0.0,Dubai,340,399,10000,0.0399,0.0203,
+T offset,0.0,Dubai,370,0,10000,0.0,0.0217,
+T offset,0.0,Dubai,400,0,10000,0.0,0.0188,
+T offset,0.0,Dubai,430,0,10000,0.0,0.0216,
+T offset,0.0,Dubai,460,0,10000,0.0,0.0182,
+T offset,0.0,London,220,10000,10000,1.0,0.2365,
+T offset,0.0,London,250,10000,10000,1.0,0.2336,
+T offset,0.0,London,280,9976,10000,0.9976,0.2392,
+T offset,0.0,London,310,8711,10000,0.8711,0.2372,
+T offset,0.0,London,340,4481,10000,0.4481,0.2386,
+T offset,0.0,London,370,532,10000,0.0532,0.2357,
+T offset,0.0,London,400,0,10000,0.0,0.2386,
+T offset,0.0,London,430,0,10000,0.0,0.2292,
+T offset,0.0,London,460,0,10000,0.0,0.2341,
+T offset,0.0,Singapore,220,10000,10000,1.0,0.0,
+T offset,0.0,Singapore,250,9956,10000,0.9956,0.0,
+T offset,0.0,Singapore,280,275,10000,0.0275,0.0,
+T offset,0.0,Singapore,310,0,10000,0.0,0.0,
+T offset,0.0,Singapore,340,0,10000,0.0,0.0,
+T offset,0.0,Singapore,370,0,10000,0.0,0.0,
+T offset,0.0,Singapore,400,0,10000,0.0,0.0,
+T offset,0.0,Singapore,430,0,10000,0.0,0.0,
+T offset,0.0,Singapore,460,0,10000,0.0,0.0,
+T offset,10.0,Dubai,220,10000,10000,1.0,0.0,
+T offset,10.0,Dubai,250,9499,10000,0.9499,0.0,
+T offset,10.0,Dubai,280,6850,10000,0.685,0.0,
+T offset,10.0,Dubai,310,3642,10000,0.3642,0.0,
+T offset,10.0,Dubai,340,715,10000,0.0715,0.0,
+T offset,10.0,Dubai,370,0,10000,0.0,0.0,
+T offset,10.0,Dubai,400,0,10000,0.0,0.0,
+T offset,10.0,Dubai,430,0,10000,0.0,0.0,
+T offset,10.0,Dubai,460,0,10000,0.0,0.0,
+T offset,10.0,London,220,10000,10000,1.0,0.0,
+T offset,10.0,London,250,10000,10000,1.0,0.0,
+T offset,10.0,London,280,10000,10000,1.0,0.0,
+T offset,10.0,London,310,9450,10000,0.945,0.0,
+T offset,10.0,London,340,5609,10000,0.5609,0.0,
+T offset,10.0,London,370,965,10000,0.0965,0.0,
+T offset,10.0,London,400,0,10000,0.0,0.0,
+T offset,10.0,London,430,0,10000,0.0,0.0,
+T offset,10.0,London,460,0,10000,0.0,0.0,
+T offset,10.0,Singapore,220,10000,10000,1.0,0.0,
+T offset,10.0,Singapore,250,10000,10000,1.0,0.0,
+T offset,10.0,Singapore,280,1875,10000,0.1875,0.0,
+T offset,10.0,Singapore,310,0,10000,0.0,0.0,
+T offset,10.0,Singapore,340,0,10000,0.0,0.0,
+T offset,10.0,Singapore,370,0,10000,0.0,0.0,
+T offset,10.0,Singapore,400,0,10000,0.0,0.0,
+T offset,10.0,Singapore,430,0,10000,0.0,0.0,
+T offset,10.0,Singapore,460,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,220,9996,10000,0.9996,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,250,8829,10000,0.8829,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,280,5926,10000,0.5926,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,310,2663,10000,0.2663,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,340,399,10000,0.0399,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,370,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,400,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,430,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Dubai,460,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,220,10000,10000,1.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,250,10000,10000,1.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,280,10000,10000,1.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,310,8890,10000,0.889,0.0,
+"T = max(annual mean, dew point)",0.0,London,340,4481,10000,0.4481,0.0,
+"T = max(annual mean, dew point)",0.0,London,370,532,10000,0.0532,0.0,
+"T = max(annual mean, dew point)",0.0,London,400,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,430,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,London,460,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,220,10000,10000,1.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,250,9956,10000,0.9956,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,280,275,10000,0.0275,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,310,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,340,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,370,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,400,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,430,0,10000,0.0,0.0,
+"T = max(annual mean, dew point)",0.0,Singapore,460,0,10000,0.0,0.0,
+sway deg,0.05,Dubai,220,9988,10000,0.9988,0.0212,
+sway deg,0.05,Dubai,250,8908,10000,0.8908,0.0188,
+sway deg,0.05,Dubai,280,6099,10000,0.6099,0.0194,
+sway deg,0.05,Dubai,310,2888,10000,0.2888,0.0204,
+sway deg,0.05,Dubai,340,453,10000,0.0453,0.0205,
+sway deg,0.05,Dubai,370,0,10000,0.0,0.0204,
+sway deg,0.05,Dubai,400,0,10000,0.0,0.0197,
+sway deg,0.05,Dubai,430,0,10000,0.0,0.0185,
+sway deg,0.05,Dubai,460,0,10000,0.0,0.0209,
+sway deg,0.05,London,220,10000,10000,1.0,0.231,
+sway deg,0.05,London,250,10000,10000,1.0,0.228,
+sway deg,0.05,London,280,9986,10000,0.9986,0.233,
+sway deg,0.05,London,310,8827,10000,0.8827,0.2406,
+sway deg,0.05,London,340,4806,10000,0.4806,0.2398,
+sway deg,0.05,London,370,645,10000,0.0645,0.2412,
+sway deg,0.05,London,400,0,10000,0.0,0.2347,
+sway deg,0.05,London,430,0,10000,0.0,0.2464,
+sway deg,0.05,London,460,0,10000,0.0,0.234,
+sway deg,0.05,Singapore,220,10000,10000,1.0,0.0,
+sway deg,0.05,Singapore,250,9985,10000,0.9985,0.0,
+sway deg,0.05,Singapore,280,347,10000,0.0347,0.0,
+sway deg,0.05,Singapore,310,0,10000,0.0,0.0,
+sway deg,0.05,Singapore,340,0,10000,0.0,0.0,
+sway deg,0.05,Singapore,370,0,10000,0.0,0.0,
+sway deg,0.05,Singapore,400,0,10000,0.0,0.0,
+sway deg,0.05,Singapore,430,0,10000,0.0,0.0,
+sway deg,0.05,Singapore,460,0,10000,0.0,0.0,
+sway deg,0.1,Dubai,220,9982,10000,0.9982,0.0187,
+sway deg,0.1,Dubai,250,8829,10000,0.8829,0.0211,
+sway deg,0.1,Dubai,280,5926,10000,0.5926,0.0207,
+sway deg,0.1,Dubai,310,2663,10000,0.2663,0.0223,
+sway deg,0.1,Dubai,340,399,10000,0.0399,0.0203,
+sway deg,0.1,Dubai,370,0,10000,0.0,0.0217,
+sway deg,0.1,Dubai,400,0,10000,0.0,0.0188,
+sway deg,0.1,Dubai,430,0,10000,0.0,0.0216,
+sway deg,0.1,Dubai,460,0,10000,0.0,0.0182,
+sway deg,0.1,London,220,10000,10000,1.0,0.2365,
+sway deg,0.1,London,250,10000,10000,1.0,0.2336,
+sway deg,0.1,London,280,9976,10000,0.9976,0.2392,
+sway deg,0.1,London,310,8711,10000,0.8711,0.2372,
+sway deg,0.1,London,340,4481,10000,0.4481,0.2386,
+sway deg,0.1,London,370,532,10000,0.0532,0.2357,
+sway deg,0.1,London,400,0,10000,0.0,0.2386,
+sway deg,0.1,London,430,0,10000,0.0,0.2292,
+sway deg,0.1,London,460,0,10000,0.0,0.2341,
+sway deg,0.1,Singapore,220,10000,10000,1.0,0.0,
+sway deg,0.1,Singapore,250,9956,10000,0.9956,0.0,
+sway deg,0.1,Singapore,280,275,10000,0.0275,0.0,
+sway deg,0.1,Singapore,310,0,10000,0.0,0.0,
+sway deg,0.1,Singapore,340,0,10000,0.0,0.0,
+sway deg,0.1,Singapore,370,0,10000,0.0,0.0,
+sway deg,0.1,Singapore,400,0,10000,0.0,0.0,
+sway deg,0.1,Singapore,430,0,10000,0.0,0.0,
+sway deg,0.1,Singapore,460,0,10000,0.0,0.0,
+sway deg,0.25,Dubai,220,9850,10000,0.985,0.0229,
+sway deg,0.25,Dubai,250,8076,10000,0.8076,0.0205,
+sway deg,0.25,Dubai,280,4920,10000,0.492,0.0189,
+sway deg,0.25,Dubai,310,1736,10000,0.1736,0.0179,
+sway deg,0.25,Dubai,340,206,10000,0.0206,0.0208,
+sway deg,0.25,Dubai,370,0,10000,0.0,0.0224,
+sway deg,0.25,Dubai,400,0,10000,0.0,0.0202,
+sway deg,0.25,Dubai,430,0,10000,0.0,0.0203,
+sway deg,0.25,Dubai,460,0,10000,0.0,0.0192,
+sway deg,0.25,London,220,9999,10000,0.9999,0.2465,
+sway deg,0.25,London,250,9974,10000,0.9974,0.2417,
+sway deg,0.25,London,280,9684,10000,0.9684,0.2332,
+sway deg,0.25,London,310,7237,10000,0.7237,0.2391,
+sway deg,0.25,London,340,2787,10000,0.2787,0.2347,
+sway deg,0.25,London,370,204,10000,0.0204,0.2391,
+sway deg,0.25,London,400,0,10000,0.0,0.2376,
+sway deg,0.25,London,430,0,10000,0.0,0.2348,
+sway deg,0.25,London,460,0,10000,0.0,0.2323,
+sway deg,0.25,Singapore,220,9939,10000,0.9939,0.0,
+sway deg,0.25,Singapore,250,7759,10000,0.7759,0.0,
+sway deg,0.25,Singapore,280,94,10000,0.0094,0.0,
+sway deg,0.25,Singapore,310,0,10000,0.0,0.0,
+sway deg,0.25,Singapore,340,0,10000,0.0,0.0,
+sway deg,0.25,Singapore,370,0,10000,0.0,0.0,
+sway deg,0.25,Singapore,400,0,10000,0.0,0.0,
+sway deg,0.25,Singapore,430,0,10000,0.0,0.0,
+sway deg,0.25,Singapore,460,0,10000,0.0,0.0,
+sway deg,0.5,Dubai,220,7703,10000,0.7703,0.0201,
+sway deg,0.5,Dubai,250,5227,10000,0.5227,0.0226,
+sway deg,0.5,Dubai,280,2580,10000,0.258,0.0225,
+sway deg,0.5,Dubai,310,688,10000,0.0688,0.0216,
+sway deg,0.5,Dubai,340,65,10000,0.0065,0.0186,
+sway deg,0.5,Dubai,370,0,10000,0.0,0.0208,
+sway deg,0.5,Dubai,400,0,10000,0.0,0.022,
+sway deg,0.5,Dubai,430,0,10000,0.0,0.0192,
+sway deg,0.5,Dubai,460,0,10000,0.0,0.0198,
+sway deg,0.5,London,220,8975,10000,0.8975,0.239,
+sway deg,0.5,London,250,8080,10000,0.808,0.2368,
+sway deg,0.5,London,280,6326,10000,0.6326,0.2376,
+sway deg,0.5,London,310,3599,10000,0.3599,0.2361,
+sway deg,0.5,London,340,1084,10000,0.1084,0.2417,
+sway deg,0.5,London,370,50,10000,0.005,0.2348,
+sway deg,0.5,London,400,0,10000,0.0,0.2392,
+sway deg,0.5,London,430,0,10000,0.0,0.2344,
+sway deg,0.5,London,460,0,10000,0.0,0.2311,
+sway deg,0.5,Singapore,220,7198,10000,0.7198,0.0,
+sway deg,0.5,Singapore,250,3245,10000,0.3245,0.0,
+sway deg,0.5,Singapore,280,13,10000,0.0013,0.0,
+sway deg,0.5,Singapore,310,0,10000,0.0,0.0,
+sway deg,0.5,Singapore,340,0,10000,0.0,0.0,
+sway deg,0.5,Singapore,370,0,10000,0.0,0.0,
+sway deg,0.5,Singapore,400,0,10000,0.0,0.0,
+sway deg,0.5,Singapore,430,0,10000,0.0,0.0,
+sway deg,0.5,Singapore,460,0,10000,0.0,0.0,
+threshold rule,central,Dubai,220,9993,10000,0.9993,0.0187,11.330072846758283
+threshold rule,central,Dubai,250,8969,10000,0.8969,0.0211,11.330072846758283
+threshold rule,central,Dubai,280,6177,10000,0.6177,0.0207,11.330072846758283
+threshold rule,central,Dubai,310,2951,10000,0.2951,0.0223,11.330072846758283
+threshold rule,central,Dubai,340,508,10000,0.0508,0.0203,11.330072846758283
+threshold rule,central,Dubai,370,0,10000,0.0,0.0217,11.330072846758283
+threshold rule,central,Dubai,400,0,10000,0.0,0.0188,11.330072846758283
+threshold rule,central,Dubai,430,0,10000,0.0,0.0216,11.330072846758283
+threshold rule,central,Dubai,460,0,10000,0.0,0.0182,11.330072846758283
+threshold rule,central,London,220,10000,10000,1.0,0.2365,11.330072846758283
+threshold rule,central,London,250,10000,10000,1.0,0.2336,11.330072846758283
+threshold rule,central,London,280,9988,10000,0.9988,0.2392,11.330072846758283
+threshold rule,central,London,310,8975,10000,0.8975,0.2372,11.330072846758283
+threshold rule,central,London,340,5011,10000,0.5011,0.2386,11.330072846758283
+threshold rule,central,London,370,826,10000,0.0826,0.2357,11.330072846758283
+threshold rule,central,London,400,0,10000,0.0,0.2386,11.330072846758283
+threshold rule,central,London,430,0,10000,0.0,0.2292,11.330072846758283
+threshold rule,central,London,460,0,10000,0.0,0.2341,11.330072846758283
+threshold rule,central,Singapore,220,10000,10000,1.0,0.0,11.330072846758283
+threshold rule,central,Singapore,250,9985,10000,0.9985,0.0,11.330072846758283
+threshold rule,central,Singapore,280,417,10000,0.0417,0.0,11.330072846758283
+threshold rule,central,Singapore,310,0,10000,0.0,0.0,11.330072846758283
+threshold rule,central,Singapore,340,0,10000,0.0,0.0,11.330072846758283
+threshold rule,central,Singapore,370,0,10000,0.0,0.0,11.330072846758283
+threshold rule,central,Singapore,400,0,10000,0.0,0.0,11.330072846758283
+threshold rule,central,Singapore,430,0,10000,0.0,0.0,11.330072846758283
+threshold rule,central,Singapore,460,0,10000,0.0,0.0,11.330072846758283
+threshold rule,upper95,Dubai,220,9982,10000,0.9982,0.0187,11.432479582808819
+threshold rule,upper95,Dubai,250,8829,10000,0.8829,0.0211,11.432479582808819
+threshold rule,upper95,Dubai,280,5926,10000,0.5926,0.0207,11.432479582808819
+threshold rule,upper95,Dubai,310,2663,10000,0.2663,0.0223,11.432479582808819
+threshold rule,upper95,Dubai,340,399,10000,0.0399,0.0203,11.432479582808819
+threshold rule,upper95,Dubai,370,0,10000,0.0,0.0217,11.432479582808819
+threshold rule,upper95,Dubai,400,0,10000,0.0,0.0188,11.432479582808819
+threshold rule,upper95,Dubai,430,0,10000,0.0,0.0216,11.432479582808819
+threshold rule,upper95,Dubai,460,0,10000,0.0,0.0182,11.432479582808819
+threshold rule,upper95,London,220,10000,10000,1.0,0.2365,11.432479582808819
+threshold rule,upper95,London,250,10000,10000,1.0,0.2336,11.432479582808819
+threshold rule,upper95,London,280,9976,10000,0.9976,0.2392,11.432479582808819
+threshold rule,upper95,London,310,8711,10000,0.8711,0.2372,11.432479582808819
+threshold rule,upper95,London,340,4481,10000,0.4481,0.2386,11.432479582808819
+threshold rule,upper95,London,370,532,10000,0.0532,0.2357,11.432479582808819
+threshold rule,upper95,London,400,0,10000,0.0,0.2386,11.432479582808819
+threshold rule,upper95,London,430,0,10000,0.0,0.2292,11.432479582808819
+threshold rule,upper95,London,460,0,10000,0.0,0.2341,11.432479582808819
+threshold rule,upper95,Singapore,220,10000,10000,1.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,250,9956,10000,0.9956,0.0,11.432479582808819
+threshold rule,upper95,Singapore,280,275,10000,0.0275,0.0,11.432479582808819
+threshold rule,upper95,Singapore,310,0,10000,0.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,340,0,10000,0.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,370,0,10000,0.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,400,0,10000,0.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,430,0,10000,0.0,0.0,11.432479582808819
+threshold rule,upper95,Singapore,460,0,10000,0.0,0.0,11.432479582808819

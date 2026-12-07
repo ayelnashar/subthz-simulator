@@ -1407,7 +1407,8 @@ def threshold_snr(mod, symrate_hz, ibo_db, over=None, recompute=False, save=True
     fb, fbh, ff = rs_metrics(ef, nf)
     res = dict(key=key, mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db, target=BER_TARGET,
                floor_err=int(ef.sum()), floor_bits=int(nf*len(ef)), floor_ber=float(ef.sum()/(nf*len(ef))),
-               floor_ber_rs=fb, floor_frame_err=[int(v) for v in ef], frame_bits=int(nf), seed=seed)
+               floor_ber_rs=fb, floor_frame_err=[int(v) for v in ef], frame_bits=int(nf), seed=seed,
+               over=over)
     inf = float('inf')
     feas = False
     if fbh < BER_TARGET:
@@ -1452,7 +1453,8 @@ def rs_at(res, snr_db, idx=4, measure=True):
         ex = res.setdefault('extra', {})
         k = f"{round(float(snr_db), 2):.2f}"
         if k not in ex:
-            e, nb = measure_frames(res['mod'], res['symrate_hz'], res['ibo_db'], float(k), res['seed'])
+            e, nb = measure_frames(res['mod'], res['symrate_hz'], res['ibo_db'], float(k), res['seed'],
+                                   over=res.get('over'))      # same physical model as the record
             b, bh, f = rs_metrics(e, nb)
             ex[k] = [float(k), int(e.sum()), int(nb*len(e)), b, bh, f]
         return float(ex[k][1 + idx])
@@ -1527,25 +1529,41 @@ TIE_TOL = 0.005           # goodputs within 0.5% are treated as tied
 FINALIST_TOL = 0.02       # FER is measured at the actual Es/N0 for candidates within 2%
 
 
+def qualification_state(mod, symrate_hz, ibo_db):
+    """('missing' | 'passed' | 'exhausted', qualified Es/N0 or None), looked up
+    with the EXACT qualification key of the active configuration (every
+    impairment and receiver setting, frame count, step and rule)."""
+    key, _ = _cfg_key("qual", mod, symrate_hz, ibo_db, None,
+                      dict(n=QUAL_FRAMES, step=QUAL_STEP_DB, rule=QUAL_RULE))
+    r = _perf_db().get(key)
+    if r is None:
+        return "missing", None
+    if r.get('qualified_snr_db') is None:
+        return "exhausted", None
+    return "passed", r['qualified_snr_db']
+
+
 def qualified_threshold(mod, symrate_hz, ibo_db):
-    """Decoder-qualified Es/N0 (Section 8b) if this configuration has been
-    qualified, else None."""
-    for r in _perf_db().values():
-        if (r.get('kind') == 'qual' and r['mod'] == mod and abs(r['symrate_hz'] - symrate_hz) < 1
-                and r['ibo_db'] == ibo_db and r.get('qualified_snr_db') is not None):
-            return r['qualified_snr_db']
-    return None
+    """Decoder-qualified Es/N0 if this exact configuration passed
+    qualification, else None."""
+    st, q = qualification_state(mod, symrate_hz, ibo_db)
+    return q if st == "passed" else None
 
 
 def _thr(mod, symrate_hz, ibo_db, over=None):
-    """Admission threshold: the decoder-qualified value where one exists,
-    else the screening threshold (frame model, bootstrap 95th percentile)."""
+    """Admission threshold and its provenance. Passed qualification: the
+    decoder-qualified value. Exhausted qualification: not admitted (inf).
+    Not qualified, or a non-nominal override/central rule: the screening
+    threshold (frame model, bootstrap 95th percentile)."""
     t = threshold_snr(mod, symrate_hz, ibo_db, over=over)
     th = t['snr_op_db'] if OP_RULE == "upper95" else t['snr_th_db']
+    t = dict(t, threshold_type="screening" if t['feasible'] else "infeasible")
     if over is None and OP_RULE == "upper95" and t['feasible']:
-        q = qualified_threshold(mod, symrate_hz, ibo_db)
-        if q is not None:
-            th = max(th, q)
+        st, q = qualification_state(mod, symrate_hz, ibo_db)
+        if st == "passed" and q >= th:
+            th = q; t['threshold_type'] = "decoder-qualified"
+        elif st == "exhausted":
+            th = float('inf'); t['threshold_type'] = "qualification exhausted"
     return t, th
 
 
@@ -1573,7 +1591,7 @@ def evaluate_mode(lb, f_hz, d_m, RH_percent, mod, symrate_hz, ibo_db, over=None,
     return dict(mod=mod, symrate=symrate_hz, ibo=ibo_db, snr=float(snr), snr_th=th,
                 margin=float(snr - th), feasible=ok, fer=fer, rate_nominal=nominal, rate=rate,
                 tx_offset_db=dp, se_occupied=rate/(symrate_hz*(1 + RRC_BETA)),
-                qualified=qualified_threshold(mod, symrate_hz, ibo_db) is not None)
+                qualified=t['threshold_type'] == "decoder-qualified", threshold_type=t['threshold_type'])
 
 
 def optimal_operating_point(lb, f_hz, d_m, RH_percent=60.0, mods=None, symrates_hz=None,
@@ -1593,7 +1611,7 @@ def optimal_operating_point(lb, f_hz, d_m, RH_percent=60.0, mods=None, symrates_
     feas = [c for c in cand if c['feasible']]
     none = dict(mod=None, symrate=None, ibo=None, rate=0.0, rate_nominal=0.0, snr=float('nan'),
                 snr_th=float('nan'), margin=float('nan'), feasible=False, fer=1.0, se_occupied=0.0,
-                tie_set=[], qualified=False)
+                tie_set=[], qualified=False, threshold_type=None)
     if not feas:
         return (none, cand) if return_all else none
     top = max(c['rate_nominal'] for c in feas)
@@ -1681,6 +1699,7 @@ def blockage_probability(lambda_bl, tau_bl):
 
 
 INDOOR = dict(T_C=23.0, RH_lo=40.0, RH_hi=60.0)
+RH_TOL = 1e-3     # percentage points: numerical tolerance at saturation (dew-point inversion)
 
 
 def _point_seed(*args):
@@ -1735,7 +1754,7 @@ def link_availability(lb, f_hz, d_m, mod, symrate_hz, ibo_db=6.0, climate="Singa
                 successes_conservative=k_cons,
                 avail_conservative=k_cons/n_trials, wet_tail_draws=int((tail == 1).sum()),
                 dry_tail_draws=int((tail == -1).sum()), T_C=float(np.mean(T)),
-                rh_over_100_frac=float(np.mean(implied_rh_percent(rho, T) > 100.5)),
+                rh_over_100_frac=float(np.mean(implied_rh_percent(rho, T) > 100.0 + RH_TOL)),
                 snr_threshold_db=th)
 
 
@@ -1758,14 +1777,14 @@ def table8_evm(n_frames=4, n_data_blocks=96, seed=7):
     independent frames are averaged (power domain)."""
     mods = MODS
     snr = table7_snr_db(TABLE7['ref_symrate_hz'])
-    rows = [("AWGN only", "awgn")] + [(l, k) for l, k in
+    rows = [("Without impairments (noiseless)", "none"), ("AWGN only", "awgn")] + [(l, k) for l, k in
             [("PA freq. response", "pa_freq"), ("PA compression", "pa_comp"),
              ("Mixer", "mixer"), ("I/Q imbalance", "iq"), ("Phase noise", "phase"),
              ("All combined", "all")]]
     out = []
     for ri, (lbl, imp) in enumerate(rows):
-        for comp in ((True,) if imp == "awgn" else (False, True)):
-            name = lbl if imp == "awgn" else f"{lbl} ({'compensated' if comp else 'uncompensated'})"
+        for comp in ((True,) if imp in ("awgn", "none") else (False, True)):
+            name = lbl if imp in ("awgn", "none") else f"{lbl} ({'compensated' if comp else 'uncompensated'})"
             rec = dict(Configuration=name)
             for mi, mod in enumerate(mods):
                 ev = []
@@ -1904,6 +1923,11 @@ QUAL_FRAMES = 512          # independent frames per Es/N0 step
 QUAL_STEP_DB = 0.25
 QUAL_MAX_STEPS = 8
 QUAL_RULE = "decoded BER <= 0.5e-6 and whole-frame bootstrap 97.5th percentile <= 1e-6"
+# Separate empirical acceptance criterion: a step with ZERO decoded errors in
+# QUAL_FRAMES independent frames passes, although its BER upper endpoint is
+# undefined (zero errors in 512 frames bound only the probability of an
+# error-bearing frame: one-sided 95% <= 0.583%, not the information BER).
+# The accepted threshold is the first grid step with a passing realisation.
 
 
 def _qual_pass(st):

@@ -1,5 +1,17 @@
 # Changelog
 
+## v10.0.1 (2026-12-07) - fixes from the independent review of v10
+- Qualification lookup uses the exact (modulation, rate, IBO) key; manual
+  threshold overrides no longer bypass it.
+- Threshold records carry their type (screening or decoder-qualified); Fig. 20
+  endpoints are labelled as screening thresholds.
+- Fig. 20 efficiency labelled Pout/PDC (drain efficiency); PAE only under the
+  high-gain approximation.
+- Relative-humidity diagnostic labelled as a diagnostic, with explicit
+  tolerance.
+- Fig. 11 and Fig. 18 column layouts fixed; Table 8 gains the noiseless row.
+- `results/` holds every exported CSV and the executed notebook of this release.
+
 ## v10.0.0 (2026-12-07) - response to the independent review of v9
 - **Decoder qualification of decision-critical thresholds.** The Table 10
   winner at every distance, every finalist within 1% of it, and the QPSK

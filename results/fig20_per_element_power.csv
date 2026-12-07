@@ -1,0 +1,4 @@
+item,nominal,lo,hi
+"per-element DC at reference point, 28 GHz (mW)",33.333333333333336,25.0,40.0
+"per-element DC at reference point, 300 GHz (mW)",500.0,425.0,633.3333333333334
+per-element ratio,14.999999999999998,10.625,25.333333333333336
