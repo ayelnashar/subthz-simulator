@@ -1,0 +1,24 @@
+Result,Parameter,Value
+All,Thermal noise,"k T0 F R_s, T0 = 290 K; Es/N0 referenced to total received power / R_s"
+All,Waveform,"SC-FDE, RRC roll-off 0.3, 4 samples/symbol (span 24 symbols); block 512 symbols + CP 32; 4 training blocks per frame; 1 embedded pilot per 16 symbols; operational frame 192 data blocks"
+All,Frame efficiency,0.8643 (192 data blocks)
+All,Receiver,"LS channel estimate over 4 training blocks, 15-bin circular smoothing; MMSE FDE with N0/Es from the training residual; Wiener pilot phase tracker designed from the PLL mask; widely-linear I/Q compensation (LS on pilots, 2 passes); final gain and LLR noise variance from embedded pilots"
+All,Bit mapping,"Gray (QPSK, 8-PSK, square QAM); 8-APSK 2+6 rings (ratio 2.3) with exhaustive-search labelling"
+All,Impairments (Table 7),"iq_amp_db=1.0, iq_ph_deg=4.0, pa_ripple_db=6.0, pa_ripple_period_hz=4000000000.0, mix_ripple_db=3.0, mix_ripple_period_hz=8000000000.0, ibo_db=6.0, pn_dbc_hz=-85.0, pn_pll_bw_hz=1000000.0, pn_floor_dbc_hz=-140.0"
+All,PA,"Saleh AM-AM/AM-PM on the oversampled waveform; IBO relative to saturation input; radiated power calibrated on the transmitted frames (pilots, CP, I/Q, phase noise, PA ripple): Pt is the PA output for framed QPSK at 6 dB IBO at the same symbol rate"
+All,Delivered rate,"complete RS words per 192-block frame x 1912 bits / frame duration x (1 - FER at the actual Es/N0); goodputs within 0.5% tied, broken by link margin"
+All,Decoder qualification,winner and finalists within 1%: 512 reserved independent frames per step; decoded BER <= 0.5e-6 and whole-frame bootstrap 97.5th percentile <= 1e-6; +0.25 dB steps
+All,FEC (deployment),"RS(255,239) over GF(256), t = 8, author-selected; bit interleaver over each frame; post-RS BER predicted per frame with the iid expression p*P[Bin(254,q)>=8], averaged over frames"
+Fig. 11,FEC (comparison),"QC-LDPC (1440,1056), rate 11/15, circulant 96, base 4x15, column weight 3, no 4-cycles, normalised min-sum (alpha 0.75, 50 iterations); author-constructed, same length/rate as the IEEE 802.15.3d THz-SC 11/15 mode, not its matrix"
+All,Threshold rule,"admit when Es/N0 >= Es/N0 at which the bootstrap 95th percentile of the predicted post-RS BER = 1e-6; 16 frames of 192 data blocks per Es/N0 point, stratified ripple placement; bisection to 0.0625 dB; IBO in [3.0, 6.0, 9.0, 12.0] dB"
+Fig. 17 / Table 10,Link,"140 GHz, Pt 10 dBm (QPSK @ 6 dB IBO), Gt 30 dBi, Gr 15 dBi, NF 10 dB, 20 C, 60% RH"
+Fig. 17 / Table 10,Search space,"QPSK, 8-PSK, 8-APSK, 16-QAM, 64-QAM; R_s = 1..12 GBd; IBO 3, 6, 9, 12 dB"
+Fig. 18 / Table 11,Link,"300 GHz, QPSK, 2 GBd, IBO 6 dB, Pt 10 dBm, NF 10 dB"
+Fig. 18 / Table 11,Antennas,Tx UPA 56x56 + 5 dBi = 39.96 dBi (HPBW 1.810 deg); Rx UPA 10x10 + 5 dBi = 25.0 dBi (HPBW 10.193 deg)
+Fig. 18 / Table 11,Pointing,"per-axis Gaussian sway at both terminals, 0.10 deg (0.25, 0.50 in panel b)"
+Fig. 18 / Table 11,Climate,"ITU-R P.836 annual water-vapour density (log-p interpolation, 0.1-99% levels, end values held in the 0.1% / 1% tails); ITU-R P.1510 annual mean temperature; Dubai (25.25N, 55.36E), London (51.50N, 0.12W), Singapore (1.35N, 103.82E)"
+Fig. 18-19,Trials,10 000 independent trials per point (independent seeds per point); exact 95% intervals
+Fig. 19,Environment,"indoor air 23.0 C, RH uniform 40.0-60.0%"
+Fig. 19,Pointing,beam management at both terminals: uniform +/-HPBW/4 quantisation + Gaussian HPBW/10 jitter (stationary)
+Fig. 19,"Blockers (lambda, tau, mu_A, sigma_A)","Indoor pedestrian: (0.2, 0.4, 20.0, 5.0); Indoor dense crowd: (0.6, 0.5, 25.0, 6.0); Industrial vehicle: (0.1, 1.5, 30.0, 6.0)"
+Fig. 20,Power model,"per element DC = PA DC + LO share; PA DC = (10 mW / PAE_ref) x E|a_out|(mode)/E|a_out|(QPSK, 6 dB) (class-B-like); PAE_ref 30% (25-40%) at 28 GHz, 5% (3-8%) at 300 GHz; LO share 0 / 300 mW; 64 elements; E_b = P_DC / R_delivered at the same operating point"
