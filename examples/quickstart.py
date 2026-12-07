@@ -19,7 +19,7 @@ for f in (24e9, 140e9, 300e9):
 for mod, R, ibo in [("QPSK", 2e9, 6.0), ("8-PSK", 9e9, 3.0), ("16-QAM", 12e9, 9.0)]:
     t = s.threshold_snr(mod, R, ibo)
     print(f"{mod} {R/1e9:.0f} GBd IBO {ibo:.0f} dB: Es/N0 threshold {t['snr_op_db']:.2f} dB "
-          f"(floor BER {t['floor_ber']:.2e})")
+          f"(noiseless raw BER {t['floor_ber']:.2e})")
 
 lb_op = s.LinkBudget(Pt_dbm=10, Gt_dbi=30, Gr_dbi=15)
 for d in (10, 50, 100):

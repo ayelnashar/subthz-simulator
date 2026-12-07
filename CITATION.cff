@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "Sub-THz Link-Level Simulator"
-version: "9.0.0"
+version: "10.0.0"
 date-released: "2026-12-07"
 license: MIT
 authors:

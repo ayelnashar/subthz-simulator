@@ -1,4 +1,4 @@
-# Sub-THz Link-Level Simulator (v9)
+# Sub-THz Link-Level Simulator (v10)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/<github-user>/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
 
@@ -28,8 +28,8 @@ unrounded values it plots.
 
 **Colab:** click the badge, then `Runtime > Run all`. Figures appear inline and are saved
 at 600 dpi to `figures_sim/` with their CSV files. The measured link tables are read from
-`data/perf_tables_v9.json` (shipped). Set `RECOMPUTE = True` in the first cell to
-re-measure everything (about 30–60 min on two cores).
+`data/perf_tables_v10.json` (shipped). Set `RECOMPUTE = True` in the first cell to
+re-measure everything (several hours on two cores).
 
 **Local:**
 
@@ -39,7 +39,7 @@ cd subthz-simulator
 pip install -r requirements.txt
 python subthz_sim.py                       # self-test
 python examples/quickstart.py              # link budget, thresholds, operating point, availability
-python scripts/validate_audit_points.py    # real RS decoding at the audited configurations
+python scripts/validate_audit_points.py    # real RS decoding at the audited configurations (128 independent frames each)
 jupyter notebook SubTHz_Simulator.ipynb
 ```
 
@@ -55,17 +55,20 @@ s.link_availability(s.LinkBudget(Gt_dbi=40, Gr_dbi=25), 300e9, 300, "QPSK", 2e9,
 
 ## How the deployment engines decide feasibility
 
-For every (modulation, symbol rate, PA input back-off) the full waveform link is run with
-the operational 192-block frame over 16 frames whose PA/mixer ripple placements are
-stratified, and raw bit errors are counted per frame. Behind a bit interleaver the errors
-are independent within a frame, but the raw BER varies from frame to frame and RS failures
-are dominated by the worse frames, so the post-RS(255,239) BER is predicted as the average
-over frames of the iid expression p·P[Bin(254,q) ≥ 8] at each frame's own raw BER. The plain
-iid model at the mean raw BER under-predicts the decoded BER by 5–20× near the threshold.
-A configuration is admitted only when the link Es/N0 is at or above the value at which the
-bootstrap 95th percentile of that prediction reaches 10⁻⁶ (`threshold_snr()`). Real RS
-decoding of about 1.1×10⁷ information bits per case checks the rule
-(`decoder_validation.csv`).
+1. **Screening.** For every (modulation, symbol rate, PA input back-off) the full waveform
+   link is run with the operational 192-block frame over 16 frames with stratified ripple
+   placements; raw bit errors are counted per frame and the post-RS(255,239) BER is
+   predicted frame by frame (iid expression p·P[Bin(254,q) ≥ 8] at each frame's raw BER,
+   averaged over frames). The screening threshold is where the bootstrap 95th percentile of
+   that prediction reaches 10⁻⁶ (`threshold_snr()`).
+2. **Qualification.** Decision-critical configurations (each Table 10 winner, finalists
+   within 1% of it, and the Figs 18–19 configuration) are decoded with real RS words on 512
+   reserved, independently randomised frames. Predeclared rule: decoded BER ≤ 0.5×10⁻⁶ and
+   whole-frame bootstrap 97.5th percentile ≤ 10⁻⁶; otherwise +0.25 dB and a new frame set
+   (`qualify_threshold()`). Qualified thresholds replace the screening values.
+3. **Statistics.** Decoded errors cluster within words and frames, so results are reported
+   as bit errors, failed words and error-bearing frames, with whole-frame bootstrap
+   intervals. Zero errors are an observation, not a BER bound.
 
 ## Key settings
 

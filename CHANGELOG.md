@@ -1,5 +1,35 @@
 # Changelog
 
+## v10.0.0 (2026-12-07) - response to the independent review of v9
+- **Decoder qualification of decision-critical thresholds.** The Table 10
+  winner at every distance, every finalist within 1% of it, and the QPSK
+  2 GBd / IBO 6 configuration of Figs 18-19 are decoded (real RS words) on
+  512 reserved, independently randomised frames per step. Predeclared rule:
+  decoded BER <= 0.5e-6 and whole-frame bootstrap 97.5th percentile <= 1e-6;
+  otherwise +0.25 dB and a new frame set. Qualified thresholds feed back into
+  the search until the winners stop changing.
+- **Statistics.** Decoded results are frame-clustered (bit errors, failed
+  words, error-bearing frames, whole-frame bootstrap). Clopper-Pearson is used
+  only for counts of independent units (availability trials, error-bearing
+  frames). Zero errors are reported as an observation, never as a BER bound.
+- **FER at the actual Es/N0.** v9 held the RS word-error rate at the last
+  calibration point for 245/252 candidates; v10 evaluates it at each
+  finalist's actual Es/N0 and breaks goodput ties (< 0.5%) by link margin.
+- **Delivered rate** counts complete RS words per frame (QPSK: 90 words in
+  184,320 channel bits).
+- **Radiated power** is calibrated on the transmitted frames (pilots, CP,
+  I/Q, phase noise, PA ripple) at each symbol rate.
+- **Fig. 20(b):** RF output, PA DC power (class-B-like envelope model) and
+  delivered rate at the same operating point.
+- **Fig. 11:** fixed sample per point; 192-block frames for RS and LDPC;
+  zero-error points drawn at 1/N and labelled as observations.
+- **Exports:** per-frame counts behind every threshold, success/trial counts
+  for every sensitivity, one Table 11 row per city and distance, dry-tail
+  counts. Cache keys include every effective input; atomic cache writes.
+- **Sensitivity:** common random numbers across phase-noise masks; climate
+  variant with temperature raised to the dew point where needed.
+- Removed the unsupported historical 2*pi^2 phase-noise statement.
+
 ## v9.0.0 (2026-12-07) - rebuild after the independent audit of v8 (ITUJ-2026-0081)
 - **Link-level model of the engines replaced by measurement.** v8 eq. (10)
   composed thermal noise, a high-SNR EVM floor and a constant 0.07 dB
@@ -54,8 +84,7 @@
   PA compression (Saleh), residual phase noise and estimation noise remain.
   `compensate=False` gives the uncompensated reference.
 - **Phase noise.** PLL-type PSD (plateau to the loop bandwidth, -20 dB/dec,
-  white floor) replaces the single-point Wiener walk, whose per-symbol
-  variance was also low by a factor of 2*pi^2.
+  white floor) replaces the single-point Wiener walk.
 - **Table 8 SNR** is derived from the Table 7 parameters (12 dBm,
   -58.4 dB, NF 10 dB) at the symbol rate: 25.4 dB at 1.66 GBd, not 42 dB.
 - **RS(255,239).** RS-symbol error probability from the bit error rate

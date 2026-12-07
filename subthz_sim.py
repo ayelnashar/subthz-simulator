@@ -552,6 +552,18 @@ def ripple_phases_for(k):
     return (2*np.pi*((0.5 + a1*k) % 1.0), 2*np.pi*((0.5 + a2*k) % 1.0))
 
 
+def rs_words_per_frame(mod, n_data_blocks=None):
+    """Complete RS(255,239) words carried by one frame (words are packed
+    within a frame; leftover channel bits carry no information)."""
+    n = ND_OPERATIONAL if n_data_blocks is None else n_data_blocks
+    return data_bits_per_frame(mod, n)//(8*255)
+
+
+def frame_duration_s(symrate_hz, n_data_blocks=None):
+    n = ND_OPERATIONAL if n_data_blocks is None else n_data_blocks
+    return (n + N_PILOT_BLOCKS)*(BLOCK_LEN + CP_LEN)/symrate_hz
+
+
 def frame_efficiency(n_data_blocks=ND_OPERATIONAL):
     """Fraction of channel symbols that carry payload:
     data blocks / all blocks x (1 - 1/PILOT_SPACING) x L/(L+CP)."""
@@ -750,26 +762,47 @@ def measure_evm_db(rx, ref):
 
 # --- PA output power on the actual waveform ----------------------------------
 _POUT_CACHE = {}
+PA_CAL_FRAMES, PA_CAL_BLOCKS = 8, 48
 
 
-def pa_output_power_db(mod, ibo_db, n_sym=2**16, seed=0):
-    """Mean PA output power [dB relative to saturated output] for the RRC
-    waveform of `mod` at input back-off ibo_db (same PA and normalisation as
-    run_link). Output back-off OBO = -pa_output_power_db."""
-    key = (mod, float(ibo_db), n_sym, seed, RRC_BETA, SPS)
+def pa_calibration(mod, ibo_db, symrate_hz):
+    """PA output statistics measured on the TRANSMITTED FRAMES (training
+    blocks, embedded pilots, CP, I/Q imbalance, phase noise and PA gain
+    ripple before the PA), averaged over PA_CAL_FRAMES frames with the
+    stratified ripple placements.  Returns (mean output power, mean output
+    envelope) in units of the saturated output (Saleh: max |out| = 1)."""
+    key = (mod, float(ibo_db), float(symrate_hz), PA_CAL_FRAMES, PA_CAL_BLOCKS,
+           tuple(sorted(IMP.items())))
     if key not in _POUT_CACHE:
-        rng = np.random.default_rng(seed)
-        pts, _, _ = constellation(mod)
-        x = shape(pts[rng.integers(0, len(pts), n_sym)])
-        x = x[RRC_SPAN*SPS:-RRC_SPAN*SPS]
-        _POUT_CACHE[key] = float(10*np.log10(np.mean(np.abs(saleh(x, ibo_db))**2)))
+        p = dict(IMP); p['ibo_db'] = float(ibo_db)
+        P = []; A = []
+        for k in range(PA_CAL_FRAMES):
+            rng = np.random.default_rng([7, k])
+            fr = build_frame(mod, PA_CAL_BLOCKS, rng)
+            _, _, _, pa = transmit(fr, symrate_hz, "all", rng, p, ripple_phases_for(k))
+            P.append(pa['p_out']); A.append(pa['a_out'])
+        _POUT_CACHE[key] = (float(np.mean(P)), float(np.mean(A)))
     return _POUT_CACHE[key]
 
 
-def tx_power_offset_db(mod, ibo_db, ref_mod="QPSK", ref_ibo_db=6.0):
-    """Radiated power relative to the calibration point: the link-budget Pt
-    is the PA output power for ref_mod at ref_ibo_db."""
-    return pa_output_power_db(mod, ibo_db) - pa_output_power_db(ref_mod, ref_ibo_db)
+def pa_output_power_db(mod, ibo_db, symrate_hz=2e9):
+    """Mean PA output power [dB relative to saturated output] of the framed
+    waveform (output back-off OBO = -pa_output_power_db)."""
+    return 10*np.log10(pa_calibration(mod, ibo_db, symrate_hz)[0])
+
+
+def tx_power_offset_db(mod, ibo_db, symrate_hz=2e9, ref_mod="QPSK", ref_ibo_db=6.0):
+    """Radiated power relative to the calibration point. The PA saturation is
+    fixed so that the framed QPSK waveform at 6 dB IBO radiates the link-budget
+    Pt at the same symbol rate; every other mode radiates Pt + this offset."""
+    return pa_output_power_db(mod, ibo_db, symrate_hz) - pa_output_power_db(ref_mod, ref_ibo_db, symrate_hz)
+
+
+def pa_dc_ratio(mod, ibo_db, symrate_hz=2e9, ref_mod="QPSK", ref_ibo_db=6.0):
+    """PA DC power relative to the calibration point under a class-B-like
+    supply model: DC current proportional to the RF output envelope, so
+    P_DC is proportional to the mean output envelope E|a_out|."""
+    return pa_calibration(mod, ibo_db, symrate_hz)[1]/pa_calibration(ref_mod, ref_ibo_db, symrate_hz)[1]
 
 
 # --- the link ----------------------------------------------------------------
@@ -828,9 +861,10 @@ def transmit(fr, symrate_hz, impairments, rng, p, ripple_phases=None):
         x = filt(x, ripple_response(f, p['pa_ripple_db'], p['pa_ripple_period_hz'], ph_pa))
     if use("pa_comp"):
         x = saleh(x, p['ibo_db'], ref_power=np.mean(np.abs(x[act])**2))
+    pa = dict(p_out=float(np.mean(np.abs(x[act])**2)), a_out=float(np.mean(np.abs(x[act]))))
     if use("mixer"):
         x = filt(x, ripple_response(f, p['mix_ripple_db'], p['mix_ripple_period_hz'], ph_mx))
-    return x, act, len(s)
+    return x, act, len(s), pa
 
 
 def _phase_track(z, tx, pil, symrate_hz, p, n0):
@@ -913,7 +947,7 @@ def run_link(mod, snr_db, symrate_hz=1.66e9, impairments="all", compensate=True,
     p = dict(IMP); p.update(over)
     rng = np.random.default_rng() if rng is None else rng
     fr = build_frame(mod, n_data_blocks, rng, data_bits)
-    x, act, n_sym = transmit(fr, symrate_hz, impairments, rng, p, ripple_phases)
+    x, act, n_sym, pa = transmit(fr, symrate_hz, impairments, rng, p, ripple_phases)
     if impairments != "none" and snr_db is not None:
         ps = np.mean(np.abs(x[act])**2)
         s2 = ps*SPS/10**(snr_db/10.0)
@@ -922,7 +956,7 @@ def run_link(mod, snr_db, symrate_hz=1.66e9, impairments="all", compensate=True,
     td = fr['tx'][~fr['pil']]
     det, hb = detect(z, mod)
     nerr = int(np.count_nonzero(hb.ravel() != fr['bits']))
-    out = dict(nbits=len(fr['bits']), nerr=nerr, evm_db=measure_evm_db(z, td),
+    out = dict(nbits=len(fr['bits']), nerr=nerr, evm_db=measure_evm_db(z, td), pa=pa,
                nsym=len(td), nserr=int(np.count_nonzero(det != bits_to_symbols(fr['bits'], mod)[1])),
                sigma2=sigma2, hard=hb.ravel())
     if want_llr:
@@ -1033,7 +1067,7 @@ def rs_decode_frame(mod, snr_db, symrate_hz, n_data_blocks=ND_OPERATIONAL, seed=
                  ripple_phases=None if frame_index is None else ripple_phases_for(frame_index), **over)
     rx = o['hard'][perm][:len(coded)]                               # de-interleave
     rxb = np.packbits(rx).reshape(ncw, RS_N)
-    ierr = flagged = wrong = 0
+    ierr = flagged = wrong = bad = 0
     for i in range(ncw):
         if np.array_equal(rxb[i], cw[i]):
             continue
@@ -1046,8 +1080,10 @@ def rs_decode_frame(mod, snr_db, symrate_hz, n_data_blocks=ND_OPERATIONAL, seed=
         e = int(np.unpackbits(dec ^ info[i]).sum())
         if e and not failed:
             wrong += 1                                  # miscorrection
+        bad += int(e > 0)
         ierr += e
     return dict(info_bits=ncw*RS_K*8, info_err=ierr, words=ncw, flagged=flagged, miscorrected=wrong,
+                err_frames=int(ierr > 0), err_words=bad,
                 raw_bits=len(coded), raw_err=int(np.count_nonzero(rx != coded)))
 
 
@@ -1202,7 +1238,7 @@ def ldpc_frame(mod, snr_db, symrate_hz, n_data_blocks=48, seed=0, frame_index=No
     dec = hard[:, code.info_cols]
     e = dec != info
     return dict(info_bits=info.size, info_err=int(e.sum()), words=ncw,
-                word_err=int(e.any(1).sum()),
+                word_err=int(e.any(1).sum()), err_frames=int(e.any()),
                 raw_bits=cw.size, raw_err=int(np.count_nonzero(o['hard'][perm][:cw.size] != cw.ravel())))
 
 
@@ -1234,10 +1270,10 @@ def ldpc_frame(mod, snr_db, symrate_hz, n_data_blocks=48, seed=0, frame_index=No
 # (every impairment parameter, receiver constant, frame length and count).
 import json, hashlib, os
 
-PERF_VERSION = "v9.1"
-PERF_CACHE = os.environ.get("SUBTHZ_PERF_CACHE", "data/perf_tables_v9.json")
+PERF_VERSION = "v10.0"
+PERF_CACHE = os.environ.get("SUBTHZ_PERF_CACHE", "data/perf_tables_v10.json")
 if not os.path.exists(PERF_CACHE) and "__file__" in globals():      # library use
-    _alt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "perf_tables_v9.json")
+    _alt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "perf_tables_v10.json")
     if os.path.exists(_alt):
         PERF_CACHE = _alt
 FRAME_BLOCKS = ND_OPERATIONAL      # 192 data blocks per measured frame
@@ -1273,11 +1309,22 @@ def _perf_save():
     d = os.path.dirname(PERF_CACHE)
     if d:
         os.makedirs(d, exist_ok=True)
-    json.dump(_perf_db(), open(PERF_CACHE, "w"), indent=0, sort_keys=True)
+    tmp = f"{PERF_CACHE}.{os.getpid()}.tmp"                # atomic replace
+    with open(tmp, "w") as fh:
+        json.dump(_perf_db(), fh, indent=0, sort_keys=True)
+    os.replace(tmp, PERF_CACHE)
 
 
 def _seed_of(key):
     return int(key[:8], 16)
+
+
+def _crn_seed(mod, symrate_hz, ibo_db):
+    """Seed shared by every variant of one (modulation, rate, IBO): sensitivity
+    cases (e.g. phase-noise masks) reuse the same payload, noise and phase-noise
+    innovations (common random numbers)."""
+    import zlib
+    return zlib.crc32(repr((mod, float(symrate_hz), float(ibo_db))).encode()) & 0x7fffffff
 
 
 def measure_frames(mod, symrate_hz, ibo_db, snr_db, key_seed, n_frames=N_FRAMES,
@@ -1344,8 +1391,8 @@ def threshold_snr(mod, symrate_hz, ibo_db, over=None, recompute=False, save=True
     db = _perf_db()
     if key in db and not recompute:
         return db[key]
-    seed = _seed_of(key)
-    pts = {}
+    seed = _crn_seed(mod, symrate_hz, ibo_db)
+    pts = {}; frames = {}
 
     def m(s):
         s = round(float(s), 4)
@@ -1353,13 +1400,14 @@ def threshold_snr(mod, symrate_hz, ibo_db, over=None, recompute=False, save=True
             e, nb = measure_frames(mod, symrate_hz, ibo_db, s, seed, over=over)
             b, bh, f = rs_metrics(e, nb)
             pts[s] = (int(e.sum()), int(nb*len(e)), b, bh, f)
+            frames[s] = [int(v) for v in e]
         return pts[s]
 
     ef, nf = measure_frames(mod, symrate_hz, ibo_db, None, seed, over=over)
     fb, fbh, ff = rs_metrics(ef, nf)
     res = dict(key=key, mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db, target=BER_TARGET,
                floor_err=int(ef.sum()), floor_bits=int(nf*len(ef)), floor_ber=float(ef.sum()/(nf*len(ef))),
-               floor_ber_rs=fb)
+               floor_ber_rs=fb, floor_frame_err=[int(v) for v in ef], frame_bits=int(nf), seed=seed)
     inf = float('inf')
     feas = False
     if fbh < BER_TARGET:
@@ -1382,22 +1430,37 @@ def threshold_snr(mod, symrate_hz, ibo_db, over=None, recompute=False, save=True
             if th is None:
                 th = op
     res.update(snr_th_db=float(th) if feas else inf, snr_op_db=float(op) if feas else inf,
-               points=[[x, *v] for x, v in sorted(pts.items())], feasible=bool(feas))
+               points=[[x, *v] for x, v in sorted(pts.items())], feasible=bool(feas),
+               frame_err={str(x): frames[x] for x in sorted(frames)})
     db[key] = res
     if save:
         _perf_save()
     return res
 
 
-def rs_at(res, snr_db, idx=4):
-    """Predicted post-RS FER (idx 4) or BER (idx 2) at snr_db, interpolated
-    log-linearly between the measured points of a threshold record."""
-    P = [(r[0], r[1 + idx]) for r in res['points'] if r[1 + idx] > 0]
+def rs_at(res, snr_db, idx=4, measure=True):
+    """Predicted post-RS FER (idx 4) or BER (idx 2) at snr_db.  Inside the
+    measured range: log-linear interpolation between measured points.
+    Beyond the highest measured Es/N0 the frame model is MEASURED at snr_db
+    (16 frames, same seeds) and stored in the record, instead of holding the
+    end-point value (v9 bug: 245/252 candidates were evaluated that way)."""
+    P = sorted((r[0], r[1 + idx]) for r in res['points'])
+    if not P:
+        return 0.0
+    xmax = P[-1][0]
+    if snr_db > xmax + 1e-9 and measure:
+        ex = res.setdefault('extra', {})
+        k = f"{round(float(snr_db), 2):.2f}"
+        if k not in ex:
+            e, nb = measure_frames(res['mod'], res['symrate_hz'], res['ibo_db'], float(k), res['seed'])
+            b, bh, f = rs_metrics(e, nb)
+            ex[k] = [float(k), int(e.sum()), int(nb*len(e)), b, bh, f]
+        return float(ex[k][1 + idx])
+    P = [(x, v) for x, v in P if v > 0]
     if not P:
         return 0.0
     x = np.array([p[0] for p in P]); y = np.log10([p[1] for p in P])
-    o = np.argsort(x)
-    return float(10**np.interp(snr_db, x[o], y[o]))
+    return float(10**np.interp(snr_db, x, y))
 
 
 def build_threshold_table(mods=MODS, symrates=SYMRATES, ibos=IBOS, over=None,
@@ -1444,12 +1507,13 @@ def threshold_table(mods=MODS, symrates=SYMRATES, ibos=IBOS, over=None):
 
 
 # ============================================================================
-# 9. DEPLOYMENT-ANALYSIS ENGINES  (v9)
+# 9. DEPLOYMENT-ANALYSIS ENGINES  (v10)
 # ============================================================================
 # All engines decide feasibility the same way:
 #     Es/N0 at the receiver  >=  measured operational threshold
 #     (threshold_snr(): Es/N0 at which the bootstrap 95th percentile of the
-#      frame-conditional post-RS(255,239) BER prediction reaches 1e-6).
+#      frame-conditional post-RS(255,239) BER prediction reaches 1e-6),
+#     raised to the decoder-qualified value (Section 8b) where one exists.
 # Es/N0 = Pt + dP_tx(mod, IBO) + Gt + Gr - FSPL - gamma d - 10log10(k T0 F R_s)
 # where dP_tx is the PA output power of the actual waveform relative to the
 # calibration point (QPSK, 6 dB IBO).  No effective-SNR composition, no
@@ -1459,11 +1523,30 @@ import pandas as pd
 
 OP_RULE = "upper95"       # "upper95" (snr_op_db, default) or "central" (snr_th_db)
 RS_RATE = RS_K/RS_N
+TIE_TOL = 0.005           # goodputs within 0.5% are treated as tied
+FINALIST_TOL = 0.02       # FER is measured at the actual Es/N0 for candidates within 2%
+
+
+def qualified_threshold(mod, symrate_hz, ibo_db):
+    """Decoder-qualified Es/N0 (Section 8b) if this configuration has been
+    qualified, else None."""
+    for r in _perf_db().values():
+        if (r.get('kind') == 'qual' and r['mod'] == mod and abs(r['symrate_hz'] - symrate_hz) < 1
+                and r['ibo_db'] == ibo_db and r.get('qualified_snr_db') is not None):
+            return r['qualified_snr_db']
+    return None
 
 
 def _thr(mod, symrate_hz, ibo_db, over=None):
+    """Admission threshold: the decoder-qualified value where one exists,
+    else the screening threshold (frame model, bootstrap 95th percentile)."""
     t = threshold_snr(mod, symrate_hz, ibo_db, over=over)
-    return t, (t['snr_op_db'] if OP_RULE == "upper95" else t['snr_th_db'])
+    th = t['snr_op_db'] if OP_RULE == "upper95" else t['snr_th_db']
+    if over is None and OP_RULE == "upper95" and t['feasible']:
+        q = qualified_threshold(mod, symrate_hz, ibo_db)
+        if q is not None:
+            th = max(th, q)
+    return t, th
 
 
 def noise_dbm(symrate_hz, nf_db):
@@ -1471,36 +1554,61 @@ def noise_dbm(symrate_hz, nf_db):
 
 
 def delivered_rate_bps(mod, symrate_hz, fer=0.0, n_data_blocks=ND_OPERATIONAL):
-    """Information bits per elapsed second: m R_s x frame efficiency (training
-    blocks, embedded pilots, cyclic prefix) x RS code rate x (1 - FER)."""
-    return BITS[mod]*symrate_hz*frame_efficiency(n_data_blocks)*RS_RATE*(1 - fer)
+    """Information bits per elapsed second: complete RS words per frame x 1912
+    information bits / frame duration (training blocks, embedded pilots, CP
+    included) x (1 - FER). Words are packed within a frame; the leftover
+    channel bits of a frame carry no information."""
+    return rs_words_per_frame(mod, n_data_blocks)*RS_K*8*(1 - fer)/frame_duration_s(symrate_hz, n_data_blocks)
 
 
-def evaluate_mode(lb, f_hz, d_m, RH_percent, mod, symrate_hz, ibo_db, over=None):
+def evaluate_mode(lb, f_hz, d_m, RH_percent, mod, symrate_hz, ibo_db, over=None, measure_fer=False):
     t, th = _thr(mod, symrate_hz, ibo_db, over)
-    prx = lb.rx_power_dbm(f_hz, d_m, RH_percent) + tx_power_offset_db(mod, ibo_db)
+    dp = tx_power_offset_db(mod, ibo_db, symrate_hz)
+    prx = lb.rx_power_dbm(f_hz, d_m, RH_percent) + dp
     snr = prx - noise_dbm(symrate_hz, lb.NF)
     ok = bool(t['feasible'] and snr >= th)
-    fer = min(1.0, rs_at(t, snr, 4)) if ok else 1.0
-    rate = delivered_rate_bps(mod, symrate_hz, fer) if ok else 0.0
+    fer = (min(1.0, rs_at(t, snr, 4)) if measure_fer else float('nan')) if ok else 1.0
+    nominal = delivered_rate_bps(mod, symrate_hz, 0.0) if ok else 0.0
+    rate = nominal*(1 - fer) if (ok and measure_fer) else nominal
     return dict(mod=mod, symrate=symrate_hz, ibo=ibo_db, snr=float(snr), snr_th=th,
-                margin=float(snr - th), feasible=ok, fer=fer, rate=rate,
-                tx_offset_db=tx_power_offset_db(mod, ibo_db),
-                se_occupied=rate/(symrate_hz*(1 + RRC_BETA)))
+                margin=float(snr - th), feasible=ok, fer=fer, rate_nominal=nominal, rate=rate,
+                tx_offset_db=dp, se_occupied=rate/(symrate_hz*(1 + RRC_BETA)),
+                qualified=qualified_threshold(mod, symrate_hz, ibo_db) is not None)
 
 
 def optimal_operating_point(lb, f_hz, d_m, RH_percent=60.0, mods=None, symrates_hz=None,
                             ibo_list_db=None, over=None, return_all=False):
     """Joint {modulation, symbol rate, PA back-off} maximising delivered
-    throughput subject to post-RS BER <= 1e-6. Returns the winner (and,
-    with return_all, every evaluated candidate)."""
+    throughput subject to post-RS BER <= 1e-6.
+    1) every candidate is screened against its admission threshold;
+    2) for the finalists (nominal rate within FINALIST_TOL of the best) the
+       RS word-error rate is evaluated AT THEIR ACTUAL Es/N0 (measured when
+       beyond the calibration points) and goodput = nominal x (1 - FER);
+    3) goodputs within TIE_TOL of the best are a tie, broken by the larger
+       link margin, then by the larger IBO (lower PA DC power).
+    Returns the winner (and, with return_all, every candidate)."""
     mods = mods or MODS; symrates_hz = symrates_hz or SYMRATES; ibo_list_db = ibo_list_db or IBOS
     cand = [evaluate_mode(lb, f_hz, d_m, RH_percent, m, r, i, over)
             for m in mods for r in symrates_hz for i in ibo_list_db]
     feas = [c for c in cand if c['feasible']]
-    best = max(feas, key=lambda c: (c['rate'], c['margin'])) if feas else \
-        dict(mod=None, symrate=None, ibo=None, rate=0.0, snr=float('nan'), snr_th=float('nan'),
-             margin=float('nan'), feasible=False, fer=1.0, se_occupied=0.0)
+    none = dict(mod=None, symrate=None, ibo=None, rate=0.0, rate_nominal=0.0, snr=float('nan'),
+                snr_th=float('nan'), margin=float('nan'), feasible=False, fer=1.0, se_occupied=0.0,
+                tie_set=[], qualified=False)
+    if not feas:
+        return (none, cand) if return_all else none
+    top = max(c['rate_nominal'] for c in feas)
+    for c in feas:
+        if c['rate_nominal'] >= (1 - FINALIST_TOL)*top:
+            t, _ = _thr(c['mod'], c['symrate'], c['ibo'], over)
+            c['fer'] = min(1.0, rs_at(t, c['snr'], 4))
+            c['rate'] = c['rate_nominal']*(1 - c['fer'])
+            c['se_occupied'] = c['rate']/(c['symrate']*(1 + RRC_BETA))
+            c['finalist'] = True
+    fin = [c for c in feas if c.get('finalist')]
+    g = max(c['rate'] for c in fin)
+    ties = [c for c in fin if c['rate'] >= (1 - TIE_TOL)*g]
+    best = dict(max(ties, key=lambda c: (round(c['margin'], 3), c['ibo'])))
+    best['tie_set'] = [f"{c['mod']} {c['symrate']/1e9:.0f} GBd IBO {c['ibo']:.0f}" for c in ties]
     return (best, cand) if return_all else best
 
 
@@ -1545,6 +1653,14 @@ def draw_rho(name, n, rng):
     return rho_at_exceedance(name, p), tail
 
 
+def dew_point_c(rho):
+    """Dew point [C] at which vapour density rho [g/m3] saturates (Magnus)."""
+    rho = np.atleast_1d(rho).astype(float)
+    grid = np.linspace(-40, 60, 4001)
+    sg = 216.7*6.1121*np.exp(17.502*grid/(grid + 240.97))/(grid + 273.15)
+    return np.interp(rho, sg, grid)
+
+
 def implied_rh_percent(rho, T_C):
     e = rho*(T_C + 273.15)/216.7
     es = 6.1121*np.exp(17.502*T_C/(T_C + 240.97))
@@ -1574,7 +1690,7 @@ def _point_seed(*args):
 def link_availability(lb, f_hz, d_m, mod, symrate_hz, ibo_db=6.0, climate="Singapore",
                       pointing_model="sway", sigma_theta_deg=0.10, tx_array=TX_ARRAY,
                       rx_array=RX_ARRAY, blocker=None, n_trials=10000, seed=2,
-                      T_offset_C=0.0, indoor=None):
+                      T_offset_C=0.0, indoor=None, T_mode="annual_mean"):
     """Monte-Carlo availability, eq. (11). Each trial draws water-vapour
     density (P.836, outdoor) or RH (indoor), pointing error at both terminals
     and, optionally, a blockage state; the trial succeeds when Es/N0 meets
@@ -1595,13 +1711,15 @@ def link_availability(lb, f_hz, d_m, mod, symrate_hz, ibo_db=6.0, climate="Singa
         c = climate_model(climate)
         T = c['T'] + T_offset_C
         rho, tail = draw_rho(climate, n_trials, rng)
+        if T_mode == "dewpoint_floor":           # no supersaturated draw: T >= dew point
+            T = np.maximum(T, dew_point_c(rho))
     else:
         T = indoor['T_C']
         rh = rng.uniform(indoor['RH_lo'], indoor['RH_hi'], n_trials)
         rho, _ = _water_vapor_density(T, rh)
         tail = np.zeros(n_trials, int)
     gam = gaseous_attenuation_rho(f_hz/1e9, T, rho)
-    prx = (lb.Pt + tx_power_offset_db(mod, ibo_db) + tx.gain_dbi + rx.gain_dbi
+    prx = (lb.Pt + tx_power_offset_db(mod, ibo_db, symrate_hz) + tx.gain_dbi + rx.gain_dbi
            - fspl_scalar(f_hz, d_m) - gam*d_m/1000.0)
     prx = prx + pointing_loss_db(tx, pointing_model, sigma_theta_deg, n_trials, rng) \
               + pointing_loss_db(rx, pointing_model, sigma_theta_deg, n_trials, rng)
@@ -1614,9 +1732,10 @@ def link_availability(lb, f_hz, d_m, mod, symrate_hz, ibo_db=6.0, climate="Singa
     k = int(ok.sum()); lo, hi = clopper_pearson(k, n_trials)
     k_cons = int((ok & (tail != 1)).sum())
     return dict(successes=k, trials=n_trials, avail=k/n_trials, ci_lo=lo, ci_hi=hi,
+                successes_conservative=k_cons,
                 avail_conservative=k_cons/n_trials, wet_tail_draws=int((tail == 1).sum()),
-                dry_tail_draws=int((tail == -1).sum()), T_C=T,
-                rh_over_100_frac=float(np.mean(implied_rh_percent(rho, T) > 100)),
+                dry_tail_draws=int((tail == -1).sum()), T_C=float(np.mean(T)),
+                rh_over_100_frac=float(np.mean(implied_rh_percent(rho, T) > 100.5)),
                 snr_threshold_db=th)
 
 
@@ -1625,7 +1744,7 @@ def availability_vs_distance(lb, f_hz, distances_m, mod, symrate_hz, **kw):
 
 
 # ============================================================================
-# 10. DIRECT MEASUREMENTS: Table 8, Fig. 11 and the decoder validation (v9)
+# 10. DIRECT MEASUREMENTS: Table 8, Fig. 11, decoder qualification (v10)
 # ============================================================================
 # Every number here is a count from the waveform link: bit errors by Hamming
 # distance, RS(255,239) words actually decoded (reedsolo), QC-LDPC words
@@ -1659,111 +1778,221 @@ def table8_evm(n_frames=4, n_data_blocks=96, seed=7):
     return snr, pd.DataFrame(out)
 
 
-def _until(fun, info_target_err, info_max, seed0):
-    """Run frames k = 0, 1, ... (stratified ripple placement k, seed seed0+k)
-    until info_target_err information-bit errors or info_max bits.
-    Keeps the per-frame raw error counts for the frame-conditional model."""
-    acc = None; f = 0; raw = []
-    while acc is None or (acc['info_err'] < info_target_err and acc['info_bits'] < info_max):
-        r = fun(seed0 + f, f)
-        raw.append((r['raw_err'], r['raw_bits']))
-        acc = r if acc is None else {k: acc[k] + r[k] for k in r}
-        f += 1
-    acc['frames'] = f
-    acc['raw_per_frame'] = raw
-    return acc
+# --- frame-clustered statistics ----------------------------------------------
+# Decoded errors are clustered: one failed RS word carries several wrong bits
+# and all words of a frame share one RF realisation. Bits are therefore NOT
+# independent trials. The frame is the independent unit: decoded results are
+# reported as bit errors, failed words and error-bearing frames; BER intervals
+# come from resampling whole frames; an exact binomial bound is given only for
+# the probability that a frame contains any decoded error (valid when frames
+# are independently randomised). Zero errors are reported as an observation,
+# with no BER bound.
+
+def frame_cluster_stats(frames, n_boot=4000, seed=0):
+    """frames: list of per-frame dicts from rs_decode_frame / ldpc_frame."""
+    e = np.array([f['info_err'] for f in frames], float)
+    b = np.array([f['info_bits'] for f in frames], float)
+    ef = int((e > 0).sum()); F = len(frames)
+    out = dict(frames=F, error_frames=ef, info_bit_errors=int(e.sum()), info_bits=int(b.sum()),
+               BER=float(e.sum()/b.sum()),
+               words=int(sum(f['words'] for f in frames)),
+               error_words=int(sum(f.get('err_words', f.get('word_err', 0)) for f in frames)),
+               flagged_words=int(sum(f.get('flagged', 0) for f in frames)),
+               raw_bit_errors=int(sum(f['raw_err'] for f in frames)),
+               raw_bits=int(sum(f['raw_bits'] for f in frames)),
+               error_frame_prob_hi95=clopper_pearson(ef, F)[1])
+    if ef > 0:
+        rng = np.random.default_rng(seed)
+        idx = rng.integers(0, F, (n_boot, F))
+        r = e[idx].sum(1)/b[idx].sum(1)
+        out.update(BER_frame_boot_lo=float(np.quantile(r, 0.025)),
+                   BER_frame_boot_hi=float(np.quantile(r, 0.975)))
+    else:
+        out.update(BER_frame_boot_lo=0.0, BER_frame_boot_hi=float('nan'))
+    return out
 
 
-def fig11_point(mod, symrate_hz, ibo_db=6.0, seed=3, ldpc_on=True):
-    """All counts for one Fig. 11 point (Table 7 link, IBO 6 dB)."""
-    key, cfg = _cfg_key("fig11", mod, symrate_hz, ibo_db, None, dict(seed=seed, ldpc=ldpc_on))
+def _rs_frame_worker(a):
+    mod, snr, R, ibo, seed, k = a
+    r = rs_decode_frame(mod, snr, R, ND_OPERATIONAL, seed, k, ibo_db=ibo)
+    r['seed'] = seed; r['ripple_index'] = k
+    return r
+
+
+def _ldpc_frame_worker(a):
+    mod, snr, R, ibo, seed, k = a
+    r = ldpc_frame(mod, snr, R, ND_OPERATIONAL, seed, k, ibo_db=ibo)
+    r['seed'] = seed; r['ripple_index'] = k
+    return r
+
+
+def _run_frames(worker, args, processes=1):
+    if processes > 1 and len(args) > 4:
+        import multiprocessing as mp
+        with mp.get_context("fork").Pool(processes) as pool:
+            return list(pool.imap(worker, args, chunksize=4))
+    return [worker(a) for a in args]
+
+
+def _base_seed(*tag):
+    import zlib
+    return zlib.crc32(repr(tag).encode()) & 0x3fffffff
+
+
+# --- Fig. 11: fixed sample per point ------------------------------------------
+FIG11_RAW_FRAMES, FIG11_RS_FRAMES, FIG11_LDPC_FRAMES = 16, 24, 12
+LDPC_DECODER = dict(Z=LDPC_Z, MB=LDPC_MB, NB=LDPC_NB, seed=2027, iters=50, alpha=0.75)
+
+
+def fig11_point(mod, symrate_hz, ibo_db=6.0, processes=1):
+    """All counts for one Fig. 11 point (Table 7 link, IBO 6 dB). Fixed sample
+    sizes (no stopping on an error count): 16 frames for raw errors, 24 RS
+    frames and 12 QC-LDPC frames, all 192 data blocks, stratified ripple
+    placements k = 0, 1, ..."""
+    extra = dict(table7=TABLE7, raw=FIG11_RAW_FRAMES, rs=FIG11_RS_FRAMES, ldpc=FIG11_LDPC_FRAMES,
+                 ldpc_dec=LDPC_DECODER)
+    key, cfg = _cfg_key("fig11", mod, symrate_hz, ibo_db, None, extra)
     db = _perf_db()
     if key in db:
         return db[key]
     snr = float(table7_snr_db(symrate_hz))
-    e, nb = measure_frames(mod, symrate_hz, ibo_db, snr, _seed_of(key))
+    e, nb = measure_frames(mod, symrate_hz, ibo_db, snr, _base_seed("f11raw", mod, symrate_hz),
+                           n_frames=FIG11_RAW_FRAMES)
     b, bh, f = rs_metrics(e, nb)
-    rs = _until(lambda s, k: rs_decode_frame(mod, snr, symrate_hz, ND_OPERATIONAL, s, k, ibo_db=ibo_db),
-                100, 4_000_000, _seed_of(key) + 10_000)
-    res = dict(key=key, mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db, snr_db=snr,
-               raw_err=int(e.sum()), raw_bits=int(nb*len(e)), raw_frames=len(e),
+    s0 = _base_seed("f11rs", mod, symrate_hz)
+    rs = _run_frames(_rs_frame_worker, [(mod, snr, symrate_hz, ibo_db, s0 + k, k)
+                                        for k in range(FIG11_RS_FRAMES)], processes)
+    s1 = _base_seed("f11ldpc", mod, symrate_hz)
+    ld = _run_frames(_ldpc_frame_worker, [(mod, snr, symrate_hz, ibo_db, s1 + k, k)
+                                          for k in range(FIG11_LDPC_FRAMES)], processes)
+    res = dict(key=key, kind="fig11", mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db, snr_db=snr,
+               raw_frame_err=[int(v) for v in e], raw_frame_bits=int(nb),
                rs_model_ber=b, rs_model_ber95=bh, rs_model_fer=f,
-               rs_info_err=rs['info_err'], rs_info_bits=rs['info_bits'], rs_words=rs['words'],
-               rs_flagged=rs['flagged'], rs_miscorrected=rs['miscorrected'])
-    if ldpc_on:
-        ld = _until(lambda s, k: ldpc_frame(mod, snr, symrate_hz, 48, s, k, ibo_db=ibo_db),
-                    100, 1_500_000, _seed_of(key) + 20_000)
-        res.update(ldpc_info_err=ld['info_err'], ldpc_info_bits=ld['info_bits'],
-                   ldpc_words=ld['words'], ldpc_word_err=ld['word_err'])
+               rs=frame_cluster_stats(rs), ldpc=frame_cluster_stats(ld))
     db[key] = res
     return res
 
 
-def _fig11_worker(a):
-    return fig11_point(*a)
-
-
 def fig11_dataset(mods=MODS, symrates=SYMRATES, processes=1):
-    todo = [(m, r) for m in mods for r in symrates]
-    if processes > 1:
-        import multiprocessing as mp
-        with mp.get_context("fork").Pool(processes) as pool:
-            for res in pool.imap_unordered(_fig11_worker, todo):
-                _perf_db()[res['key']] = res
-        _perf_save()
     rows = []
-    for m, r in todo:
-        x = fig11_point(m, r)
-        lo, hi = clopper_pearson(x['raw_err'], x['raw_bits'])
-        rlo, rhi = clopper_pearson(x['rs_info_err'], x['rs_info_bits'])
-        llo, lhi = clopper_pearson(x['ldpc_info_err'], x['ldpc_info_bits'])
-        rows.append(dict(modulation=m, symrate_GBd=r/1e9, EsN0_dB=x['snr_db'],
-                         raw_bit_errors=x['raw_err'], raw_bits=x['raw_bits'],
-                         BER_raw=x['raw_err']/x['raw_bits'], BER_raw_lo95=lo, BER_raw_hi95=hi,
-                         BER_RS_model=x['rs_model_ber'], BER_RS_model_95=x['rs_model_ber95'],
-                         BER_RS_iid_at_mean=float(rs_post_ber_iid(x['raw_err']/x['raw_bits'])),
-                         RS_info_bit_errors=x['rs_info_err'], RS_info_bits=x['rs_info_bits'],
-                         RS_words=x['rs_words'], RS_flagged_words=x['rs_flagged'],
-                         RS_miscorrected_words=x['rs_miscorrected'],
-                         BER_RS_decoded=x['rs_info_err']/x['rs_info_bits'],
-                         BER_RS_lo95=rlo, BER_RS_hi95=rhi,
-                         LDPC_info_bit_errors=x['ldpc_info_err'], LDPC_info_bits=x['ldpc_info_bits'],
-                         LDPC_words=x['ldpc_words'], LDPC_word_errors=x['ldpc_word_err'],
-                         BER_LDPC_decoded=x['ldpc_info_err']/x['ldpc_info_bits'],
-                         BER_LDPC_lo95=llo, BER_LDPC_hi95=lhi))
+    for m in mods:
+        for r in symrates:
+            x = fig11_point(m, r, processes=processes)
+            e = np.array(x['raw_frame_err']); nb = x['raw_frame_bits']*len(e)
+            rs, ld = x['rs'], x['ldpc']
+            rows.append(dict(modulation=m, symrate_GBd=r/1e9, EsN0_dB=x['snr_db'],
+                             raw_frames=len(e), raw_error_frames=int((e > 0).sum()),
+                             raw_bit_errors=int(e.sum()), raw_bits=int(nb), BER_raw=e.sum()/nb,
+                             BER_RS_model=x['rs_model_ber'], BER_RS_model_95=x['rs_model_ber95'],
+                             RS_frames=rs['frames'], RS_error_frames=rs['error_frames'],
+                             RS_words=rs['words'], RS_error_words=rs['error_words'],
+                             RS_flagged_words=rs['flagged_words'],
+                             RS_info_bit_errors=rs['info_bit_errors'], RS_info_bits=rs['info_bits'],
+                             BER_RS_decoded=rs['BER'], BER_RS_frame_lo=rs['BER_frame_boot_lo'],
+                             BER_RS_frame_hi=rs['BER_frame_boot_hi'],
+                             LDPC_frames=ld['frames'], LDPC_error_frames=ld['error_frames'],
+                             LDPC_words=ld['words'], LDPC_word_errors=ld['error_words'],
+                             LDPC_info_bit_errors=ld['info_bit_errors'], LDPC_info_bits=ld['info_bits'],
+                             BER_LDPC_decoded=ld['BER'], BER_LDPC_frame_lo=ld['BER_frame_boot_lo'],
+                             BER_LDPC_frame_hi=ld['BER_frame_boot_hi']))
     _perf_save()
     return pd.DataFrame(rows)
 
 
-def rs_validation_point(label, mod, symrate_hz, ibo_db, snr_db, info_bits=11_000_000, seed=11):
-    """Real RS(255,239) decoding with the operational 192-block frame at a
-    given Es/N0 (stratified ripple placements, bit interleaver over each
-    frame, failed words passed through): decoded information-bit errors and
-    flagged words, against (i) the frame-conditional iid prediction from the
-    raw errors of the same frames and (ii) the plain iid model at the mean
-    raw BER."""
-    key, cfg = _cfg_key("rsval", mod, symrate_hz, ibo_db, None,
-                        dict(snr=round(float(snr_db), 4), bits=info_bits, seed=seed))
+# --- decoder qualification on reserved, independently randomised frames -------
+QUAL_FRAMES = 512          # independent frames per Es/N0 step
+QUAL_STEP_DB = 0.25
+QUAL_MAX_STEPS = 8
+QUAL_RULE = "decoded BER <= 0.5e-6 and whole-frame bootstrap 97.5th percentile <= 1e-6"
+
+
+def _qual_pass(st):
+    if st['info_bit_errors'] == 0:
+        return True
+    return st['BER'] <= 0.5e-6 and st['BER_frame_boot_hi'] <= 1e-6
+
+
+def decode_check(mod, symrate_hz, ibo_db, snr_db, n_frames=QUAL_FRAMES, tag="check", processes=1):
+    """Real RS(255,239) decoding of n_frames INDEPENDENT frames (fresh payload,
+    noise, phase noise, interleaver, and uniform random ripple placement;
+    none of them used to set any threshold) at a given Es/N0. Cached."""
+    key, cfg = _cfg_key("decode", mod, symrate_hz, ibo_db, None,
+                        dict(snr=round(float(snr_db), 4), n=n_frames, tag=tag))
     db = _perf_db()
     if key not in db:
-        acc = _until(lambda s, k: rs_decode_frame(mod, snr_db, symrate_hz, ND_OPERATIONAL, s, k,
-                                                  ibo_db=ibo_db),
-                     10**12, info_bits, _seed_of(key))
-        db[key] = dict(acc, key=key)
+        s0 = _base_seed("decode", tag, mod, symrate_hz, ibo_db, round(float(snr_db), 4))
+        fr = _run_frames(_rs_frame_worker, [(mod, float(snr_db), symrate_hz, ibo_db, s0 + k, None)
+                                            for k in range(n_frames)], processes)
+        keep = ["info_err", "info_bits", "words", "err_words", "flagged", "miscorrected",
+                "raw_err", "raw_bits", "seed"]
+        db[key] = dict(key=key, kind="decode", mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db,
+                       snr_db=float(snr_db), tag=tag, frames=[{k: f[k] for k in keep} for f in fr])
         _perf_save()
-    a = db[key]
-    raw = np.array(a['raw_per_frame'], float)
-    pb, pf = rs_frame_model(raw[:, 0], raw[:, 1])
-    p = a['raw_err']/a['raw_bits']
-    lo, hi = clopper_pearson(a['info_err'], a['info_bits'])
-    return dict(case=label, modulation=mod, symrate_GBd=symrate_hz/1e9, IBO_dB=ibo_db,
-                EsN0_dB=snr_db, frames=a['frames'], raw_bit_errors=a['raw_err'], raw_bits=a['raw_bits'],
-                raw_BER=p, predicted_BER_frame_model=pb, predicted_BER_iid_at_mean=float(rs_post_ber_iid(p)),
-                info_bit_errors=a['info_err'], info_bits=a['info_bits'],
-                decoded_BER=a['info_err']/a['info_bits'], decoded_lo95=lo, decoded_hi95=hi,
-                words=a['words'], flagged_words=a['flagged'], miscorrected_words=a['miscorrected'],
-                predicted_flagged_frame_model=pf*a['words'],
-                predicted_flagged_iid_at_mean=float(rs_fer_iid(p))*a['words'])
+    st = frame_cluster_stats(db[key]['frames'])
+    raw = np.array([[f['raw_err'], f['raw_bits']] for f in db[key]['frames']], float)
+    st['predicted_BER_frame_model'] = rs_frame_model(raw[:, 0], raw[:, 1])[0]
+    return st
+
+
+def qualify_threshold(mod, symrate_hz, ibo_db, processes=1, verbose=True):
+    """Start at the screening threshold (snr_op_db) and decode QUAL_FRAMES
+    independent frames; if QUAL_RULE fails, raise Es/N0 by QUAL_STEP_DB and
+    decode a NEW independent set. The first passing Es/N0 is the qualified
+    threshold. Every step is stored."""
+    key, _ = _cfg_key("qual", mod, symrate_hz, ibo_db, None,
+                      dict(n=QUAL_FRAMES, step=QUAL_STEP_DB, rule=QUAL_RULE))
+    db = _perf_db()
+    if key in db:
+        return db[key]
+    t = threshold_snr(mod, symrate_hz, ibo_db)
+    snr = t['snr_op_db']; steps = []; q = None
+    for i in range(QUAL_MAX_STEPS):
+        st = decode_check(mod, symrate_hz, ibo_db, snr, tag=f"qual{i}", processes=processes)
+        ok = _qual_pass(st)
+        steps.append(dict(EsN0_dB=snr, passed=ok, **st))
+        if verbose:
+            print(f"  qualify {mod} {symrate_hz/1e9:.0f} GBd IBO {ibo_db:.0f}: {snr:.3f} dB  "
+                  f"{st['info_bit_errors']}/{st['info_bits']} errors in {st['error_frames']}/{st['frames']} "
+                  f"frames -> {'PASS' if ok else 'fail'}", flush=True)
+        if ok:
+            q = snr; break
+        snr += QUAL_STEP_DB
+    db[key] = dict(key=key, kind="qual", mod=mod, symrate_hz=symrate_hz, ibo_db=ibo_db,
+                   screening_snr_db=t['snr_op_db'], qualified_snr_db=q, rule=QUAL_RULE, steps=steps)
+    _perf_save()
+    return db[key]
+
+
+def qualify_operating_points(lb, f_hz, distances_m, RH_percent=60.0, rival_tol=0.01,
+                             max_rounds=4, processes=1, verbose=True):
+    """Decoder-qualify every decision-critical configuration of the
+    operating-point search: the winner at each distance and every finalist
+    whose goodput is within rival_tol of it. Qualified thresholds feed back
+    into admission (_thr), so the search is repeated until the winners no
+    longer change."""
+    prev = None
+    for rnd in range(max_rounds):
+        need, winners = set(), []
+        for d in distances_m:
+            best, cand = optimal_operating_point(lb, f_hz, d, RH_percent, return_all=True)
+            winners.append((d, best['mod'], best['symrate'], best['ibo']))
+            if best['mod'] is None:
+                continue
+            for c in cand:
+                if c.get('finalist') and c['rate'] >= (1 - rival_tol)*best['rate']:
+                    need.add((c['mod'], c['symrate'], c['ibo']))
+        todo = [c for c in sorted(need) if qualified_threshold(*c) is None
+                and not any(r.get('kind') == 'qual' and (r['mod'], r['symrate_hz'], r['ibo_db']) == c
+                            for r in _perf_db().values())]
+        if verbose:
+            print(f"round {rnd}: winners {[(w[0], w[1], (w[2] or 0)/1e9, w[3]) for w in winners]}; "
+                  f"{len(todo)} to qualify", flush=True)
+        for c in todo:
+            qualify_threshold(*c, processes=processes, verbose=verbose)
+        if winners == prev and not todo:
+            break
+        prev = winners
+    return winners
 
 
 
