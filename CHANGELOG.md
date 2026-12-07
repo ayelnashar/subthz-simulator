@@ -11,6 +11,11 @@
   tolerance.
 - Fig. 11 and Fig. 18 column layouts fixed; Table 8 gains the noiseless row.
 - `results/` holds every exported CSV and the executed notebook of this release.
+- `scripts/nearfield_spherical.py` (plane- versus spherical-wave mean gain of the 256-element ULA
+  under 0.10° sway; `results/nearfield_spherical.csv`) and `scripts/tableA2_from_qualification.py`
+  (`results/tableA2_decoder_qualification.csv`) reproduce the two values in the manuscript that
+  were previously computed outside the notebook.
+- Documentation: library header, zero-error wording above `table8_evm`, README scope.
 
 ## v10.0.0 (2026-12-07) - response to the independent review of v9
 - **Decoder qualification of decision-critical thresholds.** The Table 10

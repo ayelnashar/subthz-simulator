@@ -3,9 +3,9 @@
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ayelnashar/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
 
 Companion code for the ITU J-FET manuscript ITUJ-2026-0081, *Sub-Terahertz as a 6G
-Capacity Layer: A Deployment and Use Cases Survey*, and for the sub-THz chapter of
-*[Book title]* (A. Elnashar et al.). Every figure and table is computed at run time from
-physical models; no curve data is hard-coded. Every figure writes a CSV of the full,
+Capacity Layer: A Deployment and Use Cases Survey*. The notebook generates Figs 2, 3, 5–11,
+17–20 and A1 of the paper and exports the numerical data for Tables 5, 6, 8, 10 and 11, all
+computed at run time from physical models; no curve data is hard-coded. Every figure writes a CSV of the full,
 unrounded values it plots.
 
 ## What it models

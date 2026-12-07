@@ -1,4 +1,4 @@
-"""Sub-THz link-level simulator, v9 (importable library).
+"""Sub-THz link-level simulator, v10.0.1 (importable library).
 
 Generated from the notebook SubTHz_Simulator.ipynb (same code, no plotting).
 Companion code for ITUJ-2026-0081 "Sub-Terahertz as a 6G Capacity Layer:
@@ -1767,8 +1767,9 @@ def availability_vs_distance(lb, f_hz, distances_m, mod, symrate_hz, **kw):
 # ============================================================================
 # Every number here is a count from the waveform link: bit errors by Hamming
 # distance, RS(255,239) words actually decoded (reedsolo), QC-LDPC words
-# actually decoded (min-sum).  Zero-error results are reported with their
-# exact 95% upper bound, never replaced by a formula.
+# actually decoded (min-sum).  Zero decoded bit errors are reported as
+# observations; exact binomial limits concern the probability of an
+# error-bearing frame.
 
 def table8_evm(n_frames=4, n_data_blocks=96, seed=7):
     """EVM [dB] per impairment at the Table 7 SNR (1.66 GBd), uncompensated and
