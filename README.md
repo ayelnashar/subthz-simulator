@@ -1,4 +1,4 @@
-# Sub-THz Link-Level Simulator (v10.0.1)
+# Sub-THz Link-Level Simulator (v10.0.2)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ayelnashar/subthz-simulator/blob/main/SubTHz_Simulator.ipynb)
 
