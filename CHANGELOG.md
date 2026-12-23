@@ -3,6 +3,7 @@
 ## v10.0.2
 - Redrawn publication figures (`scripts/replot_publication_figures.py`,
   `results/publication_figures/`); layout only.
+- Figs 11, 17, 18 and 19 redrawn with complete legends and one colour and marker per modulation.
 - `results/decoder_checks.csv` regenerated on new random frames.
 
 ## v10.0.1

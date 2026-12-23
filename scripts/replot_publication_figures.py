@@ -1,4 +1,4 @@
-"""Publication versions of Figs 8, 12, 17 and 20 of ITUJ-2026-0081 (revision 1).
+"""Publication versions of Figs 8, 11, 12 and 17-20 of ITUJ-2026-0081 (revision 1).
 
 The data are the CSVs exported by the notebook (results/*.csv); nothing is recomputed.
 Changes from the notebook plots are layout only: larger text, labels moved clear of the
@@ -13,6 +13,7 @@ import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,38 +76,163 @@ def fig12():
     fig.tight_layout(); save(fig, 'fig12_antenna_comparison')
 
 
+# Figs 11 and 17-19 are drawn at the printed column width (3.35 in), so font sizes are true sizes.
+COLW = 3.35
+SMALL = {'font.size': 7, 'axes.labelsize': 7.5, 'xtick.labelsize': 7, 'ytick.labelsize': 7,
+         'legend.fontsize': 7, 'lines.linewidth': 1.2, 'axes.linewidth': 0.6, 'grid.linewidth': 0.4,
+         'xtick.major.width': 0.6, 'savefig.bbox': 'standard', 'ytick.major.width': 0.6, 'legend.framealpha': 1.0}
+MODS = ['QPSK', '8-PSK', '8-APSK', '16-QAM', '64-QAM']
+MODC = dict(zip(MODS, ['#1F5FA8', '#8E44AD', '#3E8E41', '#ED7D31', '#C00000']))
+MODM = dict(zip(MODS, MK))
+GREY = '#555555'
+
+
+def key(color='none', marker=None, ls='none', lw=1.2, filled=False, ms=4.5, mec=None):
+    return Line2D([], [], color=color, marker=marker, ls=ls, lw=lw, ms=ms,
+                  markerfacecolor=(color if filled else 'white'), markeredgecolor=mec or color, markeredgewidth=0.9)
+
+
+def _ranges(v):
+    """[1,2,3,7] -> '1-3, 7' with en dashes"""
+    v = sorted(int(x) for x in v); out = []; i = 0
+    while i < len(v):
+        j = i
+        while j + 1 < len(v) and v[j + 1] == v[j] + 1:
+            j += 1
+        out.append(f'{v[i]}\u2013{v[j]}' if j > i else f'{v[i]}'); i = j + 1
+    return ', '.join(out)
+
+
+def fig11():
+    """BER versus symbol rate. Points where no error was observed have no BER value to plot;
+    they are listed in words inside each panel."""
+    df = pd.read_csv(os.path.join(RES, 'fig11_ber.csv'))
+    panels = [('BER_raw', 'raw_bit_errors', 9.85e-4,
+               r'(a) Uncoded; target $9.9\times10^{-4}$ (gives $10^{-6}$ after RS)'),
+              ('BER_RS_decoded', 'RS_info_bit_errors', 1e-6, r'(b) RS(255,239); target $10^{-6}$'),
+              ('BER_LDPC_decoded', 'LDPC_info_bit_errors', 1e-6, r'(c) QC-LDPC (1440,1056); target $10^{-6}$')]
+    with plt.rc_context(SMALL):
+        fig, axs = plt.subplots(3, 1, figsize=(COLW, 6.1), sharex=True)
+        fig.subplots_adjust(left=0.165, right=0.985, top=0.97, bottom=0.145, hspace=0.16)
+        for p, (ax, (col, nerr, target, title)) in enumerate(zip(axs, panels)):
+            zero = {}
+            for k, m in enumerate(MODS):
+                s = df[df.modulation == m].sort_values('symrate_GBd')
+                r = s.symrate_GBd.values; z = s[nerr].values == 0
+                ax.semilogy(r, np.where(z, np.nan, s[col].values), color=MODC[m], marker=MODM[m], ms=3.8)
+                if p == 1:
+                    ax.semilogy(r, np.maximum(s.BER_RS_model.values, 1e-12), color=MODC[m], ls=':', lw=1.0)
+                if z.any():
+                    zero[m] = _ranges(r[z])
+            ax.axhline(target, color=GREY, ls='--', lw=0.9)
+            if len(set(zero.values())) == 1 and len(zero) > 1:
+                ms = list(zero); lines = [', '.join(ms[:-1]) + ' and ' + ms[-1] + ':', f'{zero[ms[0]]} GBd']
+            else:
+                lines = [f'{m}: {v} GBd' for m, v in zero.items()]
+            ax.text((0.17, 0.03, 0.03)[p], (0.05, 0.42, 0.53)[p], '\n'.join(['No errors observed'] + lines), transform=ax.transAxes,
+                    ha='left', va='top' if p else 'bottom', fontsize=6.8, linespacing=1.3,
+                    bbox=dict(boxstyle='round,pad=0.3', fc='white', ec='#BBBBBB', lw=0.5))
+            ax.set_ylim(1e-7, 1); ax.set_yticks([1e-6, 1e-4, 1e-2, 1]); ax.yaxis.set_minor_locator(plt.NullLocator())
+            ax.set_ylabel('Bit error rate'); ax.set_title(title, loc='left', fontsize=7.5, pad=3)
+        axs[-1].set_xlim(0.4, 12.6); axs[-1].set_xticks(range(1, 13)); axs[-1].set_xlabel('Symbol rate (GBd)', labelpad=2)
+        h = [key(MODC[m], MODM[m], '-', filled=True) for m in MODS]
+        h += [key(GREY, ls=':', lw=1.0), key(GREY, ls='--', lw=0.9)]
+        fig.legend(h, MODS + ['predicted (b)', 'target'], loc='lower center', ncol=4, bbox_to_anchor=(0.52, 0.004),
+                   columnspacing=1.0, handletextpad=0.4, handlelength=1.9)
+        save(fig, 'fig11_ber')
+
+
 def fig17():
     t10 = pd.read_csv(os.path.join(RES, 'table10_operating_point.csv'))
     ac = pd.read_csv(os.path.join(RES, 'fig17_all_candidates.csv'))
     dists = list(t10.distance_m)
-    colors = {'QPSK': '#2E75B6', '8-PSK': '#5B9BD5', '8-APSK': '#70AD47', '16-QAM': '#ED7D31',
-              '64-QAM': '#C00000', 'OUTAGE': '#999999'}
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for k, m in enumerate(['QPSK', '8-PSK', '8-APSK', '16-QAM', '64-QAM']):
-        y = np.array([ac[(ac.distance_m == d) & (ac['mod'] == m) & ac.feasible].rate_nominal_Gbps.max()
-                      for d in dists], float)
-        if np.isfinite(y).any():
-            ax.plot(dists, y, color=colors[m], ls=':', lw=1.2, marker=MK[k], ms=5, markerfacecolor='none',
-                    label=f'best admitted {m}')
-    ax.plot(t10.distance_m, t10.delivered_Gbps, '-', color='#333333', lw=1.6, zorder=1)
-    # label offsets (points) chosen to keep each label clear of markers and lines
-    off = {10: (14, 6, 'left'), 25: (14, 8, 'left'), 50: (14, 8, 'left'), 75: (12, 18, 'left'),
-           100: (0, 14, 'center'), 125: (0, 14, 'center')}
-    twoline = {100, 125}
-    for _, r in t10.iterrows():
-        ax.scatter(r.distance_m, r.delivered_Gbps, s=120, color=colors[r.modulation], edgecolor='k', zorder=3)
-        if r.delivered_Gbps > 0:
-            dx, dy, ha = off.get(int(r.distance_m), (0, 14, 'center'))
-            sep = '\n' if int(r.distance_m) in twoline else ', '
-            ax.annotate(f'{r.modulation}{sep}{r.symrate_GBd:.0f} GBd, {r.PA_IBO_dB:.0f} dB',
-                        (r.distance_m, r.delivered_Gbps), textcoords='offset points', xytext=(dx, dy),
-                        ha=ha, va='bottom', fontsize=10,
-                        bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.85), zorder=4)
-    ax.set_xticks([10, 25, 50, 75, 100, 125, 150, 175, 200])
-    ax.set_xlim(0, 210); ax.set_ylim(-1.5, 1.2*t10.delivered_Gbps.max())
-    ax.set_xlabel('Link distance (m)'); ax.set_ylabel('Delivered throughput (Gb/s)')
-    ax.legend(fontsize=10, loc='upper right', title='Selected mode: filled markers', title_fontsize=10)
-    fig.tight_layout(); save(fig, 'fig17_operating_point')
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COLW, 3.1))
+        fig.subplots_adjust(left=0.12, right=0.985, top=0.985, bottom=0.375)
+        used = []
+        for m in MODS:
+            y = np.array([ac[(ac.distance_m == d) & (ac['mod'] == m) & ac.feasible].rate_nominal_Gbps.max()
+                          for d in dists], float)
+            if np.isfinite(y).any():
+                used.append(m)
+                ax.plot(dists, y, color=MODC[m], ls=':', lw=1.0, marker=MODM[m], ms=4, markerfacecolor='white',
+                        markeredgewidth=0.9, zorder=2)
+        ax.plot(t10.distance_m, t10.delivered_Gbps, '-', color='#222222', lw=1.2, zorder=1)
+        same = {100: '100 and 125 m: '}                 # one label for the two identical modes
+        for _, r in t10.iterrows():
+            d = int(r.distance_m); on = r.delivered_Gbps > 0
+            ax.plot(d, r.delivered_Gbps, ls='none', marker=MODM[r.modulation] if on else 'X', ms=7 if on else 6,
+                    color=MODC[r.modulation] if on else '#999999', markeredgecolor='k', markeredgewidth=0.7, zorder=3)
+            if on and d != 125:
+                ax.annotate(f'{same.get(d, "")}{r.modulation}, {r.symrate_GBd:.0f} GBd, {r.PA_IBO_dB:.0f} dB',
+                            (d, r.delivered_Gbps), textcoords='offset points', xytext=(3, 5) if d == 100 else (7, 2),
+                            ha='left', va='bottom', fontsize=6.5, zorder=4)
+        ax.set_xticks([10, 25, 50, 75, 100, 125, 150, 175, 200])
+        ax.set_xlim(0, 208); ax.set_ylim(-1.8, 34)
+        ax.set_xlabel('Link distance (m)', labelpad=2); ax.set_ylabel('Delivered throughput (Gb/s)')
+        sel = [m for m in MODS if (t10.modulation == m).any()]
+        h, lab = [], []
+        for m in sel[::-1]:                                  # keys drawn exactly as in the plot
+            k = key('#222222', MODM[m], '-', ms=6, mec='k'); k.set_markerfacecolor(MODC[m]); k.set_markeredgewidth(0.7)
+            h.append(k); lab.append(f'selected mode: {m}')
+        h.append(key('#999999', 'X', ms=5.5, filled=True, mec='k')); lab.append('no admitted mode')
+        h.append(key()); lab.append('')
+        h += [key(MODC[m], MODM[m], ':', lw=1.0) for m in used]; lab += [f'best admitted {m}' for m in used]
+        fig.legend(h, lab, loc='lower center', ncol=2, bbox_to_anchor=(0.54, 0.004), columnspacing=1.2,
+                   handletextpad=0.5, handlelength=2.4)
+        save(fig, 'fig17_operating_point')
+
+
+def _avail(ax, s, color, marker, ls='-'):
+    s = s.sort_values('distance_m'); a = s.availability.values*100
+    ax.errorbar(s.distance_m, a, yerr=[a - s.ci95_lo.values*100, s.ci95_hi.values*100 - a], color=color, ls=ls,
+                marker=marker, ms=4, markerfacecolor='white', markeredgewidth=0.9, capsize=1.5, elinewidth=0.8)
+
+
+def fig18():
+    df = pd.read_csv(os.path.join(RES, 'fig18_availability.csv'))
+    cases = [('a', '(a) Climate scenarios, 0.10° sway',
+              [('Dubai, sway 0.10 deg', 'Dubai', '#ED7D31', 'o'), ('London, sway 0.10 deg', 'London', '#1F5FA8', 's'),
+               ('Singapore, sway 0.10 deg', 'Singapore', '#C00000', '^')]),
+             ('b', '(b) Dubai, three sway levels',
+              [('Dubai, sway 0.10 deg', '0.10° sway', '#ED7D31', 'o'), ('Dubai, sway 0.25 deg', '0.25° sway', '#8E44AD', 'D'),
+               ('Dubai, sway 0.50 deg', '0.50° sway', '#3E8E41', 'v')])]
+    with plt.rc_context(SMALL):
+        fig, axs = plt.subplots(2, 1, figsize=(COLW, 4.15), sharex=True)
+        fig.subplots_adjust(left=0.135, right=0.985, top=0.957, bottom=0.085, hspace=0.17)
+        for ax, (pn, title, cs) in zip(axs, cases):
+            for case, lab, c, mk in cs:
+                _avail(ax, df[(df.panel == pn) & (df.case == case)], c, mk)
+            ax.axhline(99, color=GREY, ls=':', lw=1.0)
+            ax.set_ylim(-4, 105); ax.set_ylabel('Link availability (%)'); ax.set_title(title, loc='left', fontsize=7.5, pad=3)
+            ax.legend([key(c, mk, '-') for _, _, c, mk in cs] + [key(GREY, ls=':', lw=1.0)],
+                      [l for _, l, _, _ in cs] + ['99% target'], loc='upper right', bbox_to_anchor=(0.995, 0.88))
+        axs[1].set_xlabel('Link distance (m)', labelpad=2)
+        save(fig, 'fig18_availability')
+
+
+def fig19():
+    df = pd.read_csv(os.path.join(RES, 'fig19_blockage.csv'))
+    cs = [('No blocker (beam-tracking error only)', 'no blocker (pointing error only)', '#1F5FA8', 'o', '-'),
+          ('Indoor pedestrian', 'indoor pedestrian', '#3E8E41', 's', '--'),
+          ('Indoor dense crowd', 'indoor dense crowd', '#ED7D31', '^', '-.'),
+          ('Industrial vehicle', 'industrial vehicle', '#C00000', 'D', ':')]
+    with plt.rc_context(SMALL):
+        fig, ax = plt.subplots(figsize=(COLW, 3.0))
+        fig.subplots_adjust(left=0.125, right=0.985, top=0.985, bottom=0.345)
+        for case, lab, c, mk, ls in cs:
+            s = df[df.case == case]; assert len(s) == 8
+            _avail(ax, s, c, mk, ls)
+            if case in ('Indoor pedestrian', 'Indoor dense crowd', 'Industrial vehicle'):
+                ax.axhline(100*s.one_minus_p_block.iloc[0], color='k', lw=0.6, zorder=1)
+        ax.axhline(99, color='k', ls=(0, (1, 1.5)), lw=1.0, zorder=1)
+        ax.set_xlim(0, 155); ax.set_ylim(70, 102)
+        ax.set_xlabel('Link distance (m)', labelpad=2); ax.set_ylabel('Link availability (%)')
+        h = [key(c, mk, ls) for _, _, c, mk, ls in cs]
+        h += [key('k', ls='-', lw=0.6), key('k', ls=(0, (1, 1.5)), lw=1.0)]
+        fig.legend(h, [l for _, l, _, _, _ in cs] + ['complete-blockage reference', '99% target'], loc='lower center',
+                   ncol=2, bbox_to_anchor=(0.5, 0.004), columnspacing=0.8, handletextpad=0.4, handlelength=2.1, fontsize=6.6)
+        save(fig, 'fig19_blockage')
 
 
 def fig20():
@@ -136,4 +262,4 @@ def fig20():
 
 
 if __name__ == '__main__':
-    fig8(); fig12(); fig17(); fig20()
+    fig8(); fig11(); fig12(); fig17(); fig18(); fig19(); fig20()
