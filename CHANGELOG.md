@@ -5,7 +5,8 @@
   the exported CSVs (no recomputation): larger text, labels clear of the data, legend terms
   matching the manuscript ("admitted", "assumed", near-field band in the Fig. 8 legend),
   panel labels on Fig. 20, closed axes box on Fig. 12. Output: `results/publication_figures/`.
-- No change to the simulator, its data or any number.
+- `results/decoder_checks.csv`: the four v8 configurations re-decoded on new random frames.
+- No other change to the simulator, its data or any number.
 
 ## v10.0.1 (2026-12-07)
 - Qualification lookup uses the exact (modulation, rate, IBO) key; manual

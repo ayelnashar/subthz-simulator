@@ -1,4 +1,4 @@
-"""Sub-THz link-level simulator, v10.0.1 (importable library).
+"""Sub-THz link-level simulator, v10.0.2 (importable library).
 
 Generated from the notebook SubTHz_Simulator.ipynb (same code, no plotting).
 Companion code for ITUJ-2026-0081 "Sub-Terahertz as a 6G Capacity Layer:
