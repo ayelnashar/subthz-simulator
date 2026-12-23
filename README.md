@@ -5,8 +5,7 @@
 Companion code for the ITU J-FET manuscript ITUJ-2026-0081, *Sub-Terahertz as a 6G
 Capacity Layer: A Deployment and Use Cases Survey*. The notebook generates Figs 2, 3, 5–11,
 17–20 and A1 of the paper and exports the numerical data for Tables 5, 6, 8, 10 and 11, all
-computed at run time from physical models; no curve data is hard-coded. Every figure writes a CSV of the full,
-unrounded values it plots.
+computed at run time. Every figure writes a CSV of the values it plots.
 
 ## What it models
 
@@ -39,7 +38,7 @@ cd subthz-simulator
 pip install -r requirements.txt
 python subthz_sim.py                       # self-test
 python examples/quickstart.py              # link budget, thresholds, operating point, availability
-python scripts/validate_v8_points.py       # real RS decoding at the four v8 configurations that missed 1e-6 (128 independent frames each)
+python scripts/validate_v8_points.py       # RS decoding at four earlier test points and at the Figs 18-19 threshold (128 frames each)
 jupyter notebook SubTHz_Simulator.ipynb
 ```
 
@@ -63,7 +62,7 @@ s.link_availability(s.LinkBudget(Gt_dbi=40, Gr_dbi=25), 300e9, 300, "QPSK", 2e9,
    that prediction reaches 10⁻⁶ (`threshold_snr()`).
 2. **Qualification.** Decision-critical configurations (each Table 10 winner, finalists
    within 1% of it, and the Figs 18–19 configuration) are decoded with real RS words on 512
-   reserved, independently randomised frames. Predeclared rule: decoded BER ≤ 0.5×10⁻⁶ and
+   reserved, independently randomised frames. Rule: decoded BER ≤ 0.5×10⁻⁶ and
    whole-frame bootstrap 97.5th percentile ≤ 10⁻⁶; otherwise +0.25 dB and a new frame set
    (`qualify_threshold()`). Qualified thresholds replace the screening values.
 3. **Statistics.** Decoded errors cluster within words and frames, so results are reported
@@ -77,7 +76,7 @@ s.link_availability(s.LinkBudget(Gt_dbi=40, Gr_dbi=25), 300e9, 300, "QPSK", 2e9,
 | `RECOMPUTE` | `False` | `True` re-measures all link tables |
 | `OP_RULE` | `'upper95'` | `'central'` uses the central threshold estimate |
 | `N_FRAMES`, `FRAME_BLOCKS` | `16`, `192` | frames per Es/N0 point, data blocks per frame |
-| `ABSORPTION_MODEL` | `'full'` | `'reduced'` is the legacy model (before v7) |
+| `ABSORPTION_MODEL` | `'full'` | `'reduced'` is a shorter line list, for comparison |
 | `ND_OPERATIONAL` | `192` | data blocks per frame used for throughput |
 | `FIGDPI` | `600` | figure export resolution |
 
@@ -102,4 +101,4 @@ MIT. See `LICENSE`. Uses [`itur`](https://github.com/inigodelportillo/ITU-Rpy) (
 
 `results/` contains every CSV exported by the executed notebook and the executed
 notebook itself (`results/SubTHz_Simulator_executed.ipynb`). The manuscript
-ITUJ-2026-0081 (revision 1) uses these files unchanged.
+ITUJ-2026-0081 (revision 1) uses these files.

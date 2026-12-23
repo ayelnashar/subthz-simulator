@@ -1,6 +1,5 @@
-"""Real RS(255,239) decoding on independently randomised frames at the four
-configurations that missed the 10^-6 target in v8 (at the Es/N0 the
-v10 link budget assigns them) and at the qualified Figs 18-19 threshold.
+"""RS(255,239) decoding on independently randomised frames at four earlier test
+points and at the qualified Figs 18-19 threshold.
 
     python scripts/validate_v8_points.py [frames]
 """

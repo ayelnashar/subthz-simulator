@@ -1,8 +1,8 @@
 """Sub-THz link-level simulator, v10.0.2 (importable library).
 
-Generated from the notebook SubTHz_Simulator.ipynb (same code, no plotting).
+Same models as the notebook SubTHz_Simulator.ipynb, without the plotting cells.
 Companion code for ITUJ-2026-0081 "Sub-Terahertz as a 6G Capacity Layer:
-A Deployment and Use Cases Survey" and the sub-THz book chapter.
+A Deployment and Use Cases Survey".
 
     import subthz_sim as s
     s.threshold_snr("QPSK", 2e9, 6.0)          # measured Es/N0 threshold (cached)
@@ -37,13 +37,12 @@ def fspl_scalar(f_hz, d_m):
 # ============================================================================
 # 2. ITU-R P.676 GASEOUS ATTENUATION
 #    ABSORPTION_MODEL = 'full'    -> complete P.676 Annex 1 line-by-line (itur)
-#    ABSORPTION_MODEL = 'reduced' -> legacy v1-v6 reduced line set
+#    ABSORPTION_MODEL = 'reduced' -> reduced line set (for comparison only)
 # ============================================================================
 # Spectroscopic line data: subset of dominant O2 and H2O lines that matter
 # in 1-500 GHz. Each entry: (f0 [GHz], strength a1, width a2) for O2
 # and (f0, b1, b2, b3) for H2O, following the ITU-R P.676 Annex 1 form.
-# We use a reduced but physically faithful set; coefficients are the standard
-# ITU-R tabulated values (subset) so the resonance positions are correct.
+# Coefficients are the ITU-R tabulated values for this subset of lines.
 
 # Oxygen lines (GHz) - the 60 GHz complex + 118 GHz line dominate the band.
 _O2_LINES = np.array([
@@ -123,11 +122,11 @@ def _water_vapor_density(T_C, RH_percent, P_hPa=1013.25):
 
 def _gaseous_attenuation_reduced(f_ghz, T_C=20.0, RH_percent=60.0,
                                  P_hPa=1013.25):
-    """LEGACY reduced model (v1-v6). Kept only to reproduce earlier results.
+    """Reduced line-by-line model, for comparison only.
 
-    WARNING: 41 O2 and 11 H2O lines, none above 448 GHz. The far wings of the
+    Uses 41 O2 and 11 H2O lines, none above 448 GHz. The far wings of the
     strong H2O lines at 557, 752 GHz and above are missing, so absorption is
-    UNDERESTIMATED by about 25-30% at 300 GHz (3.78 vs 5.25 dB/km at the ITU-R
+    underestimated by about 25-30% at 300 GHz (3.78 vs 5.25 dB/km at the ITU-R
     reference atmosphere). Use ABSORPTION_MODEL = 'full' for new work.
 
     Reduced implementation of the ITU-R P.676 line-by-line method:
@@ -185,12 +184,10 @@ def _gaseous_attenuation_reduced(f_ghz, T_C=20.0, RH_percent=60.0,
 # implements Recommendation ITU-R P.676-12 (44 oxygen and 35 water-vapour
 # lines plus the dry continuum).
 #
-# v9 change: the itur kernel takes the DRY-air pressure p
-# and computes the vapour pressure e from rho internally (total = p + e).
-# v7/v8 passed the total pressure 1013.25 hPa as p, i.e. counted e twice.
-# At 300 GHz, 20 C, 90% RH this changes 11.85 to 11.67 dB/km.
+# The itur kernel takes the dry-air pressure p and computes the vapour
+# pressure e from rho internally (total = p + e).
 # ----------------------------------------------------------------------------
-ABSORPTION_MODEL = 'full'          # 'full' (default) or 'reduced' (legacy)
+ABSORPTION_MODEL = 'full'          # 'full' (default) or 'reduced'
 P676_IMPLEMENTATION = "ITU-R P.676-12 Annex 1 (itur 0.4.0: 44 O2 + 35 H2O lines)"
 
 
@@ -229,13 +226,13 @@ def gaseous_attenuation_db_per_km(f_ghz, T_C=20.0, RH_percent=60.0,
 
 
 # ============================================================================
-# 3. LINK BUDGET: noise scaled to the bandwidth actually used
+# 3. LINK BUDGET: noise in the bandwidth used
 # ============================================================================
 class LinkBudget:
     """Point-to-point link budget (Table 4 parameters by default).
 
     snr_db() and shannon_capacity_bps() take the noise power in the bandwidth
-    passed to them (v8 fix of the v1-v7 Fig. 8 error).  Pt is the PA output
+    passed to them.  Pt is the PA output
     power at the calibration point (QPSK, 6 dB input back-off); the deployment
     engines add tx_power_offset_db(mod, IBO) for other modulations/back-offs.
     """
@@ -295,7 +292,7 @@ def far_field_distance_m(gain_dbi, f_hz, efficiency=1.0):
 # ============================================================================
 # 4. ABG MEASUREMENT-BASED PATH LOSS (ETSI GR THz 003 parameters)
 #    synth_measurement_campaign() and fit_abg() are a self-check of the
-#    fitting routine on model-generated data; they are NOT measurements and
+#    fitting routine on model-generated data; they are not measurements and
 #    are not used in any figure.
 # ============================================================================
 # Alpha-Beta-Gamma model:  PL = 10*alpha*log10(d/d0) + beta + 10*gamma*log10(f/f0) + X_sigma
@@ -342,8 +339,6 @@ def fit_abg(d, f, pl, f0_ghz=1.0, d0_m=1.0):
     """Least-squares recovery of (alpha, beta, gamma) from measurements.
 
     Linear model:  PL = 10*alpha*log10(d) + beta + 10*gamma*log10(f)
-    Demonstrates the simulator actually *fits* the data rather than echoing
-    the table values.
     """
     A = np.column_stack([
         10.0 * np.log10(d / d0_m),
@@ -365,8 +360,7 @@ class ULA:
 
     Element spacing is half-wavelength at the design (carrier) frequency.
     Phase shifters are set for a target steering angle at the carrier; when
-    evaluated at other frequencies the beam 'squints' -> reproduced exactly
-    by the physics, not assumed.
+    evaluated at other frequencies the beam squints.
     """
 
     def __init__(self, N, fc_hz, d_spacing=None, steer_deg=0.0):
@@ -399,7 +393,7 @@ class ULA:
         Captures beam squinting: at off-carrier frequencies the main lobe
         shifts away from the intended angle, lowering the gain seen at the
         intended direction. We report the gain at the *intended* steering
-        angle (what the receiver actually sees).
+        angle (as seen by the receiver).
         """
         if scan_deg is None:
             scan = self.steer
@@ -493,23 +487,22 @@ def pointing_loss_db(arr, model, sigma_theta_deg, n, rng):
 
 
 # ============================================================================
-# 6. RF IMPAIRMENTS, OVERSAMPLED SC-FDE WAVEFORM AND RECEIVER  (v9)
+# 6. RF IMPAIRMENTS, OVERSAMPLED SC-FDE WAVEFORM AND RECEIVER
 # ============================================================================
-# v9 rebuild:
+# Model:
 #  * the transmit signal is an oversampled root-raised-cosine waveform
 #    (roll-off 0.3, SPS samples per symbol); the PA, phase noise, I/Q
 #    imbalance and frequency responses act on that waveform, so the PA sees
 #    the inter-symbol envelope peaks; the receiver applies the matched RRC
 #    filter and samples once per symbol;
-#  * every block carries a real cyclic prefix of CP_LEN symbols;
+#  * every block carries a cyclic prefix of CP_LEN symbols;
 #  * bits are mapped with explicit Gray (or optimised, for 8-APSK) labels and
-#    bit errors are counted by Hamming distance; no SER/m shortcut and no
-#    EVM-to-BER switch;
+#    bit errors are counted by Hamming distance;
 #  * the radiated power for a given input back-off is measured on the same
 #    waveform and PA calibration (pa_output_power_db);
 #  * receiver: MMSE regularisation N0/Es with N0 estimated from the pilot
 #    blocks; the final complex gain and the LLR noise variance are estimated
-#    from the embedded pilots, never from the payload.
+#    from the embedded pilots.
 #
 # Chain (physical order):
 #   bits -> labels -> symbols (+ pilots, + CP) -> RRC pulse shaping (SPS)
@@ -766,7 +759,7 @@ PA_CAL_FRAMES, PA_CAL_BLOCKS = 8, 48
 
 
 def pa_calibration(mod, ibo_db, symrate_hz):
-    """PA output statistics measured on the TRANSMITTED FRAMES (training
+    """PA output statistics measured on the transmitted frames (training
     blocks, embedded pilots, CP, I/Q imbalance, phase noise and PA gain
     ripple before the PA), averaged over PA_CAL_FRAMES frames with the
     stratified ripple placements.  Returns (mean output power, mean output
@@ -977,7 +970,7 @@ def table7_snr_db(symrate_hz, **kw):
 
 
 # ============================================================================
-# 7. FORWARD ERROR CORRECTION  (v9)
+# 7. FORWARD ERROR CORRECTION
 # ============================================================================
 # RS(255,239) over GF(256), t = 8: author-selected outer code for the
 #   deployment analyses (not the IEEE 802.15.3d THz-SC code). Two tools:
@@ -990,7 +983,7 @@ def table7_snr_db(symrate_hz, **kw):
 # QC-LDPC (1440,1056), rate 11/15: same length and rate as the IEEE
 #   802.15.3d THz-SC rate-11/15 mode, but an author-constructed
 #   quasi-cyclic matrix (circulant 96, base 4 x 15, column weight 3,
-#   no 4-cycles); it is NOT the matrix of the standard. Normalised min-sum.
+#   no 4-cycles); it is not the matrix of the standard. Normalised min-sum.
 from math import comb
 from scipy.stats import binom, beta as _beta
 
@@ -1243,16 +1236,14 @@ def ldpc_frame(mod, snr_db, symrate_hz, n_data_blocks=48, seed=0, frame_index=No
 
 
 # ============================================================================
-# 8. MEASURED LINK PERFORMANCE TABLES  (v9)
+# 8. MEASURED LINK PERFORMANCE TABLES
 # ============================================================================
-# The deployment engines no longer compose an "effective SNR" from a high-SNR
-# EVM floor and an AWGN formula (v8 eq. 10 under-predicted the decoded BER by
-# up to 10x).  For every candidate configuration
+# The deployment engines use thresholds measured on the waveform link.  For every candidate configuration
 #      (modulation, symbol rate, PA input back-off)
 # the full waveform link is run with the operational 192-block frame over a
 # fixed set of N_FRAMES frames whose PA/mixer ripple placements are
 # stratified (ripple_phases_for).  Raw bit errors are counted per frame and
-# the post-RS(255,239) BER is predicted with the FRAME-CONDITIONAL iid model
+# the post-RS(255,239) BER is predicted with the frame-conditional iid model
 # (rs_frame_model): the average over frames of the iid expression at each
 # frame's own raw BER.  This captures the frame-to-frame variation of the
 # raw BER, which dominates RS failures; the plain iid model at the mean raw
@@ -1442,9 +1433,8 @@ def threshold_snr(mod, symrate_hz, ibo_db, over=None, recompute=False, save=True
 def rs_at(res, snr_db, idx=4, measure=True):
     """Predicted post-RS FER (idx 4) or BER (idx 2) at snr_db.  Inside the
     measured range: log-linear interpolation between measured points.
-    Beyond the highest measured Es/N0 the frame model is MEASURED at snr_db
-    (16 frames, same seeds) and stored in the record, instead of holding the
-    end-point value (v9 bug: 245/252 candidates were evaluated that way)."""
+    Beyond the highest measured Es/N0 the frame model is measured at snr_db
+    (16 frames, same seeds) and stored in the record."""
     P = sorted((r[0], r[1 + idx]) for r in res['points'])
     if not P:
         return 0.0
@@ -1509,7 +1499,7 @@ def threshold_table(mods=MODS, symrates=SYMRATES, ibos=IBOS, over=None):
 
 
 # ============================================================================
-# 9. DEPLOYMENT-ANALYSIS ENGINES  (v10)
+# 9. DEPLOYMENT-ANALYSIS ENGINES
 # ============================================================================
 # All engines decide feasibility the same way:
 #     Es/N0 at the receiver  >=  measured operational threshold
@@ -1518,8 +1508,7 @@ def threshold_table(mods=MODS, symrates=SYMRATES, ibos=IBOS, over=None):
 #     raised to the decoder-qualified value (Section 8b) where one exists.
 # Es/N0 = Pt + dP_tx(mod, IBO) + Gt + Gr - FSPL - gamma d - 10log10(k T0 F R_s)
 # where dP_tx is the PA output power of the actual waveform relative to the
-# calibration point (QPSK, 6 dB IBO).  No effective-SNR composition, no
-# constant estimation penalty and no AWGN formula are used.
+# calibration point (QPSK, 6 dB IBO).
 import zlib
 import pandas as pd
 
@@ -1551,7 +1540,7 @@ def qualified_threshold(mod, symrate_hz, ibo_db):
 
 
 def _thr(mod, symrate_hz, ibo_db, over=None):
-    """Admission threshold and its provenance. Passed qualification: the
+    """Admission threshold and its type. Passed qualification: the
     decoder-qualified value. Exhausted qualification: not admitted (inf).
     Not qualified, or a non-nominal override/central rule: the screening
     threshold (frame model, bootstrap 95th percentile)."""
@@ -1763,11 +1752,11 @@ def availability_vs_distance(lb, f_hz, distances_m, mod, symrate_hz, **kw):
 
 
 # ============================================================================
-# 10. DIRECT MEASUREMENTS: Table 8, Fig. 11, decoder qualification (v10)
+# 10. DIRECT MEASUREMENTS: Table 8, Fig. 11, decoder qualification
 # ============================================================================
 # Every number here is a count from the waveform link: bit errors by Hamming
-# distance, RS(255,239) words actually decoded (reedsolo), QC-LDPC words
-# actually decoded (min-sum).  Zero decoded bit errors are reported as
+# distance, RS(255,239) words decoded with reedsolo, QC-LDPC words
+# decoded with min-sum.  Zero decoded bit errors are reported as
 # observations; exact binomial limits concern the probability of an
 # error-bearing frame.
 
@@ -1800,7 +1789,7 @@ def table8_evm(n_frames=4, n_data_blocks=96, seed=7):
 
 # --- frame-clustered statistics ----------------------------------------------
 # Decoded errors are clustered: one failed RS word carries several wrong bits
-# and all words of a frame share one RF realisation. Bits are therefore NOT
+# and all words of a frame share one RF realisation. Bits are therefore not
 # independent trials. The frame is the independent unit: decoded results are
 # reported as bit errors, failed words and error-bearing frames; BER intervals
 # come from resampling whole frames; an exact binomial bound is given only for
@@ -1924,7 +1913,7 @@ QUAL_FRAMES = 512          # independent frames per Es/N0 step
 QUAL_STEP_DB = 0.25
 QUAL_MAX_STEPS = 8
 QUAL_RULE = "decoded BER <= 0.5e-6 and whole-frame bootstrap 97.5th percentile <= 1e-6"
-# Separate empirical acceptance criterion: a step with ZERO decoded errors in
+# Separate empirical acceptance criterion: a step with zero decoded errors in
 # QUAL_FRAMES independent frames passes, although its BER upper endpoint is
 # undefined (zero errors in 512 frames bound only the probability of an
 # error-bearing frame: one-sided 95% <= 0.583%, not the information BER).
@@ -1938,7 +1927,7 @@ def _qual_pass(st):
 
 
 def decode_check(mod, symrate_hz, ibo_db, snr_db, n_frames=QUAL_FRAMES, tag="check", processes=1):
-    """Real RS(255,239) decoding of n_frames INDEPENDENT frames (fresh payload,
+    """Real RS(255,239) decoding of n_frames independent frames (fresh payload,
     noise, phase noise, interleaver, and uniform random ripple placement;
     none of them used to set any threshold) at a given Es/N0. Cached."""
     key, cfg = _cfg_key("decode", mod, symrate_hz, ibo_db, None,
